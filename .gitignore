@@ -4,6 +4,11 @@ web-app/.env.local
 web-app/.env.*.local
 !web-app/.env.example
 
+# Node dependencies & Vite build output (built cleanly on Vercel Linux)
+node_modules/
+web-app/node_modules/
+web-app/dist/
+
 # Hosting metadata
 .vercel
 web-app/.vercel
