@@ -1,86 +1,89 @@
 # CODE IN CONTEXT — EISD CITY: SYSTEM RECOVERY
 
-Pengalaman seminar interaktif berbentuk game **2D Side-Scrolling Cyberpunk Action-Adventure Platformer** dengan kuis interaktif berbahasa Indonesia. Dibangun menggunakan **Godot 4.7.2** (GDScript, Compatibility Renderer / WebGL 2.0, Single-Threaded HTML5 Web Export), **React 18 + Vite + TypeScript**, dan **Supabase**.
+[![Play Live](https://img.shields.io/badge/Play%20Live-Vercel-00e5c3?style=for-the-badge&logo=vercel)](https://eisd-city-game.vercel.app)
+[![Godot 4.7.2](https://img.shields.io/badge/Engine-Godot%204.7.2%20WebGL-478cbf?style=for-the-badge&logo=godotengine)](https://godotengine.org)
+[![React + Vite](https://img.shields.io/badge/Frontend-React%2018%20%2B%20Vite-61dafb?style=for-the-badge&logo=react)](https://react.dev)
+[![Supabase](https://img.shields.io/badge/Backend-Supabase-3ecf8e?style=for-the-badge&logo=supabase)](https://supabase.com)
+
+> **Mainkan langsung di browser:** **[https://eisd-city-game.vercel.app](https://eisd-city-game.vercel.app)**
 
 ---
 
-## Struktur Direktori
+## Tentang Game Ini
+
+**CODE IN CONTEXT — EISD CITY: SYSTEM RECOVERY** adalah game **2D Side-Scrolling Cyberpunk Action-Adventure Platformer** dengan **kuis interaktif berbahasa Indonesia**, yang dirancang khusus untuk pengalaman seminar interaktif **Code in Context**.
+
+Dalam game ini, kamu berperan sebagai agen pemulihan sistem di kota futuristik **EISD City** yang sedang mengalami kegagalan jaringan akibat anomali sistem dan serangan AI liar. Dipandu oleh **Profesor Aria**, kamu harus berlari, melompati rintangan, menghindari jebakan, dan menjawab **9 soal kuis pemrograman & AI-assisted coding** secara langsung di dalam terminal dunia game untuk memulihkan kota.
+
+Setiap jawaban benar **mengubah dunia game secara nyata** — membuka gerbang keamanan kota, mematikan koridor laser, menstabilkan lift server yang jatuh, hingga menghancurkan perisai bos raksasa.
+
+---
+
+## Alur Petualangan (3 Stage Utama)
+
+### 1. Neon District — Kejar-Kejaran Kota Hujan (Soal 1–3)
+- **Opening Sinematik:** Kota EISD mengalami pemadaman darurat dan bangunan runtuh; panggilan holografik Profesor Aria memanggil namamu secara dinamis.
+- **Mekanik Utama:** Dikejar oleh **Corrupted Hound**, kamu berlari menembus jalanan kota dan jembatan holo yang bisa runtuh saat diinjak.
+- **Konsekuensi Kuis:** Menjawab terminal dengan benar akan mengaktifkan kembali gerbang & jaringan tampilan kota serta menjauhkan Hound; jawaban salah membuat Hound semakin dekat.
+
+### 2. Data Underground — Kereta Liar, Lift Jatuh & Data Leviathan (Soal 4–6)
+- **Stage 1 (Koridor Rel & Laser):** Menghindari **Runaway Data Train** berkecepatan tinggi, rintangan kargo, dan 4 tipe laser keamanan sebelum menonaktifkan sistem laser di terminal.
+- **Stage 2 (Lift Server Darurat):** Masuk ke kabin lift industri yang kabelnya putus dan terjun bebas — jawab soal dengan cepat untuk menstabilkan rem darurat lift sebelum menghantam dasar.
+- **Stage 3 (Arena Data Leviathan):** Bertarung menghindari serangan kabel dan gelombang digital dari **Data Leviathan**, melompati platform di atas jurang, dan memulihkan jalur daya utama menuju System Core.
+
+### 3. System Core — Pertarungan Bos System Guardian (Soal 7–9)
+- **Pre-Boss Reactor Corridor:** Melewati koridor reaktor berplatform gerak dan gerbang laser menuju jembatan inti.
+- **Boss Fight 3 Fase (`MK-I` → `OVERCLOCKED TITAN MK-II` → `APEX LEVIATHAN MK-III`):** Menghadapi bos mekanis raksasa dengan serangan bervariasi (*Core Laser*, *Ground Shockwave*, *Energy Slam*, *Crossfire Cannon Barrage*, dan *Apex Orbital Rain*).
+- **Tanpa Tombol Serang:** Untuk melukai bos, bertahan hidup dari gelombang serangan sampai terminal override terbuka, lalu jawab soal kuis untuk menghancurkan 3 lapisan perisainya hingga **System Guardian** meledak dan Kota EISD kembali pulih!
+
+---
+
+## Sistem Skor & Papan Peringkat
+
+- **Total Soal:** 9 soal resmi (3 soal per stage) dengan **batas waktu 20 detik** per soal.
+- **Skema Skor Kecepatan (ala Kahoot/Quizizz):**
+  - **Jawaban Benar:** `+50` hingga `+100` poin tergantung kecepatan menjawab (semakin cepat, semakin tinggi poinnya).
+  - **Jawaban Salah:** `-50` poin (skor minimum `0`, maksimum `900`).
+- **Papan Peringkat Bersama (Supabase):**
+  - Diurutkan berdasarkan `total_score` tertinggi, dengan tie-breaker `first_try_correct` (jumlah soal yang dijawab benar pada percobaan pertama).
+  - Validasi skor dan pencegahan duplikasi sesi (`session_id`) diproses secara aman di sisi server melalui **Supabase Edge Function (`submit-score`)**.
+
+---
+
+## Kontrol Permainan
+
+| Aksi | Desktop | Mobile (Lanskap) |
+|---|---|---|
+| **Gerak Kiri** | `A` atau `Panah Kiri` | Tombol Sentuh Kiri |
+| **Gerak Kanan** | `D` atau `Panah Kanan` | Tombol Sentuh Kanan |
+| **Lompat** | `Spasi` / `W` / `Panah Atas` | Tombol Sentuh Lompat |
+| **Jeda (Pause)** | `Esc` | Tombol Sentuh Jeda |
+
+---
+
+## Teknologi & Arsitektur Proyek
 
 ```text
-GAME SERTIFIKASI/
-├── godot-game/          # Proyek game Godot 4.7.2 (gameplay, 3 area, boss, 9 soal JSON, tes headless)
-├── web-app/             # Aplikasi browser React + Vite + TypeScript (Menu Utama, Host Game, Hasil, Papan Peringkat)
-├── supabase/            # Migrasi SQL tabel game_results & Edge Function submit-score
-├── assets-source/       # Artwork mentah, sprite sheet ternormalisasi, audio sumber, manifest & skrip normalisasi
-├── documentation/       # GDD, Art Direction, Asset Inventory, Quiz Guide, Audio Inventory, Deployment Guide
-└── README.md
+EISD-City-Game/
+├── godot-game/      # Proyek Godot 4.7.2 (GDScript, WebGL 2.0 single-threaded export, tes headless)
+├── web-app/         # Frontend React 18 + Vite + TypeScript (Main Menu, Host Game, Result, Leaderboard)
+├── supabase/        # Migrasi SQL tabel game_results (RLS) & Edge Function submit-score
+├── assets-source/   # Sumber artwork pixel-art, audio musik/SFX, dan manifest
+└── documentation/   # Game Design Document (GDD), Art Bible, Panduan Kuis, dan Panduan Deploy
 ```
 
 ---
 
-## Prasyarat
-
-- **Godot 4.7.2** (dengan Export Templates `4.7.2.stable` — Web single-threaded).
-- **Node.js 22+ / 24+** dan **npm**.
-- **Supabase Project** (opsional; tanpa kredensial cloud, aplikasi otomatis menggunakan papan peringkat fallback lokal yang ditandai jelas di UI).
-
----
-
-## Perintah Menjalankan dari Root `GAME SERTIFIKASI`
-
-### 1. Import, Tes Headless, dan Export HTML5 Godot 4.7.2
-Sesuaikan path `GODOT_BIN` dengan lokasi `Godot_v4.7.2-stable_win64_console.exe` pada mesin kamu:
+## Menjalankan Secara Lokal (Untuk Developer)
 
 ```powershell
-$GODOT_BIN = "$env:LOCALAPPDATA\Godot472\Godot_v4.7.2-stable_win64_console.exe"
+# 1. Salin environment variables Supabase
+cp web-app/.env.example web-app/.env
+# Isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY pada web-app/.env
 
-# 1) Import resource Godot
-& $GODOT_BIN --headless --path godot-game --import
-
-# 2) Verifikasi kompilasi semua skrip & audio bus
-& $GODOT_BIN --headless --path godot-game --script "../.agents/skills/godot-gdscript/assets/check_scripts_compile.gd"
-& $GODOT_BIN --headless --path godot-game --script "../.agents/skills/godot-audio/assets/check_audio_buses.gd"
-
-# 3) Jalankan tes penerimaan otomatis Godot
-& $GODOT_BIN --headless --path godot-game --script res://tests/test_vertical_slice.gd
-& $GODOT_BIN --headless --path godot-game --script res://tests/test_full_game.gd
-
-# 4) Export HTML5 single-threaded ke web-app/public/game/
-New-Item -ItemType Directory -Force -Path "web-app\public\game" | Out-Null
-& $GODOT_BIN --headless --path godot-game --export-release "Web" "../web-app/public/game/index.html"
-```
-
-### 2. Menjalankan Aplikasi Web (React + Vite)
-
-```powershell
-# Instalasi dependensi web-app
+# 2. Instal dependensi & jalankan dev server React + Godot WebGL
 npm install --prefix web-app
-
-# Jalankan server lokal development (http://127.0.0.1:5173)
 npm run dev --prefix web-app
-
-# Atau build & pratinjau produksi (http://127.0.0.1:4173)
-npm run build --prefix web-app
-npm run preview --prefix web-app
 ```
 
-### 3. Konfigurasi Supabase (Opsional — Papan Peringkat Bersama)
-1. Salin `web-app/.env.example` menjadi `web-app/.env` lalu isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` (jangan pernah memasukkan Service Role Key ke `.env` frontend).
-2. Jalankan migrasi `supabase/migrations/202612020001_create_game_results.sql` pada database Supabase.
-3. Deploy Edge Function `supabase/functions/submit-score/index.ts`.
-
----
-
-## Kontrol Permainan (Spesifikasi Resmi)
-
-- **Desktop**: `A` / `Panah Kiri` (Kiri), `D` / `Panah Kanan` (Kanan), `Spasi` / `W` / `Panah Atas` (Lompat), `Esc` (Jeda).
-- **Mobile**: Mode lanskap dengan tombol sentuh Kiri, Kanan, Lompat, dan Jeda.
-- Saat kejar-kejaran di **Neon District**, karakter berlari otomatis dan selama panel kuis terbuka tidak ada rintangan lompatan sehingga peserta fokus menjawab soal.
-
-## Dokumentasi Lengkap
-- [Game Design Document](documentation/GDD.md)
-- [Art Direction & Pixel-Art Bible](documentation/ART_DIRECTION.md)
-- [Asset Inventory](documentation/ASSET_INVENTORY.md)
-- [Audio Inventory & Lisensi](documentation/AUDIO_INVENTORY.md)
-- [Panduan 9 Soal Resmi](documentation/QUIZ_GUIDE.md)
-- [Panduan Deployment](documentation/DEPLOYMENT_GUIDE.md)
+Untuk dokumentasi lengkap pengembangan dan arsitektur, lihat folder [`documentation/`](documentation/).
