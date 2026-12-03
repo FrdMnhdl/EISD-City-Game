@@ -191,7 +191,7 @@ func _build_ui() -> void:
 	_player_avatar.custom_minimum_size = Vector2(36, 36)
 	_player_avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_player_avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_player_avatar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_player_avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if ResourceLoader.exists("res://assets/portraits/portrait_player.png"):
 		_player_avatar.texture = load("res://assets/portraits/portrait_player.png") as Texture2D
 	_player_avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE

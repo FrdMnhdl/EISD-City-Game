@@ -101,7 +101,7 @@ func _build_ui() -> void:
 	_portrait_rect.custom_minimum_size = Vector2(144, 144)
 	_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_portrait_rect.pivot_offset = Vector2(72, 72)
 	_portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_portrait_frame.add_child(_portrait_rect)

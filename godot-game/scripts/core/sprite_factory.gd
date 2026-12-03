@@ -45,11 +45,11 @@ static func build_player_frames(gender: String = "male") -> SpriteFrames:
 		jump_p = "res://assets/sprites/player_jump.png"
 		fall_p = "res://assets/sprites/player_fall.png"
 		hurt_p = "res://assets/sprites/player_hurt.png"
-	_add_strip(sf, &"idle", idle_p, 64, 64, 6.0, true)
-	_add_strip(sf, &"run", run_p, 64, 64, 14.0, true)
-	_add_strip(sf, &"jump", jump_p, 64, 64, 10.0, false)
-	_add_strip(sf, &"fall", fall_p, 64, 64, 6.0, true)
-	_add_strip(sf, &"hurt", hurt_p, 64, 64, 8.0, true)
+	_add_strip(sf, &"idle", idle_p, 128, 128, 6.0, true)
+	_add_strip(sf, &"run", run_p, 128, 128, 14.0, true)
+	_add_strip(sf, &"jump", jump_p, 128, 128, 10.0, false)
+	_add_strip(sf, &"fall", fall_p, 128, 128, 6.0, true)
+	_add_strip(sf, &"hurt", hurt_p, 128, 128, 8.0, true)
 	return sf
 
 
