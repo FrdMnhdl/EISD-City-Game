@@ -20,7 +20,7 @@ var _chase_bar: ProgressBar
 var _chase_label: Label
 var _touch_root: Control
 var _delta_tween: Tween
-var _force_touch_visible: bool = false
+var _touch_override: int = -1
 var _gameplay_controls_allowed: bool = false
 
 
@@ -41,39 +41,39 @@ class TouchIcon extends Control:
 		var cy := h * 0.5
 		if kind == "left":
 			var pts := PackedVector2Array([
-				Vector2(cx - 14.0, cy),
-				Vector2(cx + 10.0, cy - 15.0),
-				Vector2(cx + 10.0, cy + 15.0),
+				Vector2(cx - 18.0, cy),
+				Vector2(cx + 12.0, cy - 19.0),
+				Vector2(cx + 12.0, cy + 19.0),
 			])
 			var glow := PackedVector2Array([
-				Vector2(cx - 18.0, cy),
-				Vector2(cx + 13.0, cy - 19.0),
-				Vector2(cx + 13.0, cy + 19.0),
+				Vector2(cx - 22.0, cy),
+				Vector2(cx + 15.0, cy - 23.0),
+				Vector2(cx + 15.0, cy + 23.0),
 			])
 			draw_colored_polygon(glow, glow_color)
 			draw_colored_polygon(pts, fill_color)
 		elif kind == "right":
 			var pts := PackedVector2Array([
-				Vector2(cx + 14.0, cy),
-				Vector2(cx - 10.0, cy - 15.0),
-				Vector2(cx - 10.0, cy + 15.0),
+				Vector2(cx + 18.0, cy),
+				Vector2(cx - 12.0, cy - 19.0),
+				Vector2(cx - 12.0, cy + 19.0),
 			])
 			var glow := PackedVector2Array([
-				Vector2(cx + 18.0, cy),
-				Vector2(cx - 13.0, cy - 19.0),
-				Vector2(cx - 13.0, cy + 19.0),
+				Vector2(cx + 22.0, cy),
+				Vector2(cx - 15.0, cy - 23.0),
+				Vector2(cx - 15.0, cy + 23.0),
 			])
 			draw_colored_polygon(glow, glow_color)
 			draw_colored_polygon(pts, fill_color)
 		elif kind == "jump":
 			var pts := PackedVector2Array([
-				Vector2(cx, cy - 11.0),
-				Vector2(cx + 14.0, cy + 7.0),
-				Vector2(cx + 6.0, cy + 7.0),
-				Vector2(cx + 6.0, cy + 13.0),
-				Vector2(cx - 6.0, cy + 13.0),
-				Vector2(cx - 6.0, cy + 7.0),
-				Vector2(cx - 14.0, cy + 7.0),
+				Vector2(cx, cy - 14.0),
+				Vector2(cx + 18.0, cy + 8.0),
+				Vector2(cx + 8.0, cy + 8.0),
+				Vector2(cx + 8.0, cy + 16.0),
+				Vector2(cx - 8.0, cy + 16.0),
+				Vector2(cx - 8.0, cy + 8.0),
+				Vector2(cx - 18.0, cy + 8.0),
 			])
 			draw_colored_polygon(pts, fill_color)
 		elif kind == "pause":
@@ -118,6 +118,7 @@ func _ready() -> void:
 	GameState.player_gender_changed.connect(_on_player_gender_changed)
 	GameState.area_changed.connect(_on_area_changed)
 	GameState.lives_changed.connect(_on_lives_changed)
+	GameState.touch_device_changed.connect(func(_on: bool) -> void: _update_touch_visibility())
 	ScoreManager.score_changed.connect(_on_score_changed)
 	ScoreManager.stats_updated.connect(_refresh_progress)
 	_on_player_name_changed(GameState.player_name)
@@ -341,7 +342,7 @@ func _build_ui() -> void:
 	pause_content.add_child(pause_lbl)
 	right_row.add_child(pause_btn)
 
-	# Mobile Touch Controls (STRICT: Left, Right, Jump ONLY — ergonomic inward thumb placement + drawn icons!)
+	# Mobile Touch Controls (STRICT: Left, Right, Jump ONLY — large ergonomic inward buttons with wide separation)
 	_touch_root = Control.new()
 	_touch_root.name = "MobileTouchControls"
 	_touch_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -350,15 +351,15 @@ func _build_ui() -> void:
 
 	var left_pad := HBoxContainer.new()
 	left_pad.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	left_pad.offset_left = 68
-	left_pad.offset_bottom = -46
-	left_pad.offset_top = -138
-	left_pad.offset_right = 292
-	left_pad.add_theme_constant_override("separation", 26)
+	left_pad.offset_left = 104
+	left_pad.offset_bottom = -74
+	left_pad.offset_top = -192
+	left_pad.offset_right = 412
+	left_pad.add_theme_constant_override("separation", 56)
 	left_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_touch_root.add_child(left_pad)
 
-	var btn_left := _make_touch_icon_button("left", "", Vector2(98, 92))
+	var btn_left := _make_touch_icon_button("left", "", Vector2(126, 118))
 	btn_left.button_down.connect(func() -> void: touch_left_changed.emit(true))
 	btn_left.button_up.connect(func() -> void: touch_left_changed.emit(false))
 	btn_left.mouse_exited.connect(func() -> void:
@@ -367,7 +368,7 @@ func _build_ui() -> void:
 	)
 	left_pad.add_child(btn_left)
 
-	var btn_right := _make_touch_icon_button("right", "", Vector2(98, 92))
+	var btn_right := _make_touch_icon_button("right", "", Vector2(126, 118))
 	btn_right.button_down.connect(func() -> void: touch_right_changed.emit(true))
 	btn_right.button_up.connect(func() -> void: touch_right_changed.emit(false))
 	btn_right.mouse_exited.connect(func() -> void:
@@ -376,12 +377,12 @@ func _build_ui() -> void:
 	)
 	left_pad.add_child(btn_right)
 
-	var btn_jump := _make_touch_icon_button("jump", "LOMPAT", Vector2(142, 92))
+	var btn_jump := _make_touch_icon_button("jump", "LOMPAT", Vector2(174, 124))
 	btn_jump.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	btn_jump.offset_right = -68
-	btn_jump.offset_left = -210
-	btn_jump.offset_bottom = -46
-	btn_jump.offset_top = -138
+	btn_jump.offset_right = -104
+	btn_jump.offset_left = -278
+	btn_jump.offset_bottom = -72
+	btn_jump.offset_top = -196
 	btn_jump.button_down.connect(func() -> void: touch_jump_changed.emit(true))
 	btn_jump.button_up.connect(func() -> void: touch_jump_changed.emit(false))
 	btn_jump.mouse_exited.connect(func() -> void:
@@ -396,18 +397,25 @@ func _make_touch_icon_button(icon_kind: String, sub_label: String, min_size: Vec
 	b.text = ""
 	b.custom_minimum_size = min_size
 	b.focus_mode = Control.FOCUS_NONE
-	_style_button(b, Color(0.03, 0.07, 0.15, 0.76), Color(0.0, 0.94, 0.78, 0.85))
+	for state_name in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		var base_bg := Color(0.03, 0.08, 0.17, 0.78)
+		sb.bg_color = base_bg.lightened(0.14) if state_name == "hover" else (base_bg.lightened(0.28) if state_name == "pressed" else base_bg)
+		sb.border_color = Color(0.0, 0.96, 0.82, 0.96) if state_name != "normal" else Color(0.0, 0.94, 0.78, 0.85)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(14)
+		b.add_theme_stylebox_override(state_name, sb)
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", 6)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(box)
-	var icon := TouchIcon.new(icon_kind, Vector2(44, 34 if not sub_label.is_empty() else 44))
+	var icon := TouchIcon.new(icon_kind, Vector2(54, 46 if not sub_label.is_empty() else 54))
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(icon)
 	if not sub_label.is_empty():
-		var lbl := _make_label(sub_label, 14, Color(0.94, 0.99, 1.0))
+		var lbl := _make_label(sub_label, 17, Color(0.94, 0.99, 1.0))
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(lbl)
@@ -484,7 +492,7 @@ func update_chase_distance(distance_0_to_100: float) -> void:
 
 
 func set_touch_controls_enabled(enabled: bool) -> void:
-	_force_touch_visible = enabled
+	_touch_override = 1 if enabled else 0
 	_update_touch_visibility()
 
 
@@ -496,9 +504,10 @@ func set_gameplay_controls_allowed(allowed: bool) -> void:
 func _update_touch_visibility() -> void:
 	if _touch_root:
 		var is_cinematic := GameState.current_area in ["opening", "ending"]
+		var touch_on := GameState.is_touch_device if _touch_override == -1 else (_touch_override == 1)
 		var can_show := _gameplay_controls_allowed \
 			and not is_cinematic \
-			and (GameState.is_touch_device or _force_touch_visible) \
+			and touch_on \
 			and not GameState.active_quiz_open \
 			and not GameState.active_dialogue_open
 		_touch_root.visible = can_show

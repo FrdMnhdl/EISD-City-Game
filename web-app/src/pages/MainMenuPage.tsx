@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { generateSessionId, sanitizePlayerName } from "../services/leaderboardService";
 import {
@@ -8,6 +8,12 @@ import {
   saveAudioSettings,
 } from "../services/sessionStore";
 import type { AudioSettings, CharacterGender } from "../types/game";
+import {
+  enterLandscapeFullscreen,
+  isLandscapeViewport,
+  isMobileLandscapeFullscreenReady,
+  isMobileTouchDevice,
+} from "../utils/mobileViewport";
 
 interface RainDrop {
   x: number;
@@ -35,6 +41,11 @@ export const MainMenuPage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState("");
   const [showHowTo, setShowHowTo] = useState(false);
   const [showAudio, setShowAudio] = useState(false);
+  const [showLandscapeGate, setShowLandscapeGate] = useState(false);
+  const [switchingLandscape, setSwitchingLandscape] = useState(false);
+  const [landscapeHint, setLandscapeHint] = useState("");
+  const isMobile = useMemo(() => isMobileTouchDevice(), []);
+  const [landscapeReady, setLandscapeReady] = useState(() => isMobileLandscapeFullscreenReady());
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(loadAudioSettings);
   const [musicEnabled, setMusicEnabled] = useState(true);
   const bgmRef = useRef<HTMLAudioElement | null>(null);
@@ -44,6 +55,24 @@ export const MainMenuPage: React.FC = () => {
   useEffect(() => {
     musicEnabledRef.current = musicEnabled;
   }, [musicEnabled]);
+
+  useEffect(() => {
+    if (!isMobile) return;
+    const syncViewport = () => {
+      setLandscapeReady(isMobileLandscapeFullscreenReady());
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    window.addEventListener("orientationchange", syncViewport);
+    document.addEventListener("fullscreenchange", syncViewport);
+    document.addEventListener("webkitfullscreenchange", syncViewport);
+    return () => {
+      window.removeEventListener("resize", syncViewport);
+      window.removeEventListener("orientationchange", syncViewport);
+      document.removeEventListener("fullscreenchange", syncViewport);
+      document.removeEventListener("webkitfullscreenchange", syncViewport);
+    };
+  }, [isMobile]);
 
   // Default Menu BGM ON: auto-plays immediately if browser permits, or unlocks instantly on first click/tap/key!
   useEffect(() => {
@@ -240,6 +269,42 @@ export const MainMenuPage: React.FC = () => {
     }
   };
 
+  const launchGame = (cleanName: string) => {
+    if (bgmRef.current) {
+      bgmRef.current.pause();
+    }
+    const sessionId = generateSessionId();
+    saveActiveSession({ playerName: cleanName, sessionId, characterGender: gender });
+    navigate("/play");
+  };
+
+  const handleEnterLandscape = async (proceedToPlay: boolean) => {
+    setSwitchingLandscape(true);
+    setLandscapeHint("");
+    const res = await enterLandscapeFullscreen();
+    window.setTimeout(() => {
+      const readyNow = isMobileLandscapeFullscreenReady();
+      setLandscapeReady(readyNow);
+      setSwitchingLandscape(false);
+      if (proceedToPlay) {
+        const clean = sanitizePlayerName(nameInput);
+        if (clean.length < 2) {
+          setShowLandscapeGate(false);
+          setErrorMsg("Masukkan nama peserta minimal 2 karakter (maksimal 20 karakter).");
+          return;
+        }
+        if (readyNow || isLandscapeViewport() || res.fullscreen) {
+          setShowLandscapeGate(false);
+          launchGame(clean);
+        } else {
+          setLandscapeHint("Jika layar belum berputar otomatis, aktifkan rotasi layar lalu miringkan ponsel.");
+        }
+      } else if (!isLandscapeViewport()) {
+        setLandscapeHint("Jika layar belum berputar otomatis, aktifkan rotasi layar lalu miringkan ponsel.");
+      }
+    }, 150);
+  };
+
   const handleStart = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = sanitizePlayerName(nameInput);
@@ -248,12 +313,11 @@ export const MainMenuPage: React.FC = () => {
       return;
     }
     setErrorMsg("");
-    if (bgmRef.current) {
-      bgmRef.current.pause();
+    if (isMobile && !isMobileLandscapeFullscreenReady()) {
+      setShowLandscapeGate(true);
+      return;
     }
-    const sessionId = generateSessionId();
-    saveActiveSession({ playerName: clean, sessionId, characterGender: gender });
-    navigate("/play");
+    launchGame(clean);
   };
 
   return (
@@ -363,6 +427,17 @@ export const MainMenuPage: React.FC = () => {
               {errorMsg && <p className="field-error">{errorMsg}</p>}
             </div>
 
+            {isMobile && !landscapeReady && (
+              <button
+                type="button"
+                className="landscape-switch-btn"
+                disabled={switchingLandscape}
+                onClick={() => handleEnterLandscape(false)}
+              >
+                {switchingLandscape ? "MENGATUR LAYAR..." : "BERALIH KE MODE LANDSCAPE"}
+              </button>
+            )}
+
             <button type="submit" className="launch-btn">
               <span className="launch-btn-text">MULAI GAME</span>
               <span className="launch-btn-arrow">&gt;&gt;</span>
@@ -412,6 +487,36 @@ export const MainMenuPage: React.FC = () => {
             <button type="button" className="btn-primary" onClick={() => setShowHowTo(false)}>
               Mengerti
             </button>
+          </div>
+        </div>
+      )}
+
+      {showLandscapeGate && (
+        <div className="modal-backdrop" onClick={() => setShowLandscapeGate(false)}>
+          <div className="modal-card landscape-gate-card" onClick={(e) => e.stopPropagation()}>
+            <h2 className="modal-title">Mode Lanskap &amp; Layar Penuh</h2>
+            <p className="modal-desc">
+              Untuk bermain di HP dengan tombol kontrol yang nyaman, silakan masuk ke mode{" "}
+              <strong>Landscape</strong> dan <strong>Layar Penuh</strong> terlebih dahulu.
+            </p>
+            {landscapeHint && <p className="field-error">{landscapeHint}</p>}
+            <div className="modal-footer-row">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setShowLandscapeGate(false)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="btn-primary landscape-cta-btn"
+                disabled={switchingLandscape}
+                onClick={() => handleEnterLandscape(true)}
+              >
+                {switchingLandscape ? "MEMPROSES..." : "BERALIH KE MODE LANDSCAPE"}
+              </button>
+            </div>
           </div>
         </div>
       )}

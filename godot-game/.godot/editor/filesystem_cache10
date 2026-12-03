@@ -124,8 +124,8 @@ neon_tileset.png::CompressedTexture2D::8587120900454831901::1796224850::17962249
 underground_tileset.png::CompressedTexture2D::813468702481352544::1796224851::1796224960::1::::<><><>0<>0<>e3944cf2fda5b82828ce1aee594b8b04<>res://.godot/imported/underground_tileset.png-db49478ff8b4fc19dd067e80c0687714.ctex::
 ::res://autoload/::1796224960
 audio_manager.gd::GDScript::5396371016035767891::1796288688::0::1::::<>Node<><>0<>0<><>::
-bridge_manager.gd::GDScript::156187216619268047::1796231170::0::1::::<>Node<><>0<>0<><>::
-game_state.gd::GDScript::5540946009916085067::1796234489::0::1::::<>Node<><>0<>0<><>::
+bridge_manager.gd::GDScript::156187216619268047::1796301056::0::1::::<>Node<><>0<>0<><>::
+game_state.gd::GDScript::5540946009916085067::1796301055::0::1::::<>Node<><>0<>0<><>::
 quiz_manager.gd::GDScript::8651777110706953233::1796294423::0::1::::<>Node<><>0<>0<><>::
 score_manager.gd::GDScript::3357905252385432817::1796294425::0::1::::<>Node<><>0<>0<><>::
 ::res://data/::1796224167
@@ -162,11 +162,11 @@ neon_district_level.gd::GDScript::6287105225422382907::1796295314::0::1::::NeonD
 system_core_level.gd::GDScript::8455741922703804031::1796296119::0::1::::SystemCoreLevel<>Node2D<><>0<>0<><>::
 ::res://scripts/ui/::1796224960
 dialogue_ui.gd::GDScript::5596768551968248294::1796234490::0::1::::DialogueUI<>CanvasLayer<><>0<>0<><>::
-hud_controller.gd::GDScript::2877892131575382849::1796234496::0::1::::HudController<>CanvasLayer<><>0<>0<><>::
-pause_menu.gd::GDScript::1104855312573419098::1796224531::0::1::::PauseMenu<>CanvasLayer<><>0<>0<><>::
+hud_controller.gd::GDScript::2877892131575382849::1796301057::0::1::::HudController<>CanvasLayer<><>0<>0<><>::
+pause_menu.gd::GDScript::1104855312573419098::1796301073::0::1::::PauseMenu<>CanvasLayer<><>0<>0<><>::
 quiz_ui.gd::GDScript::5135739912489490608::1796294474::0::1::::QuizUI<>CanvasLayer<><>0<>0<><>::
 ::res://tests/::1796235472
-test_full_game.gd::GDScript::1364217711209267900::1796295346::0::1::::<>SceneTree<><>0<>0<><>::
+test_full_game.gd::GDScript::1364217711209267900::1796301133::0::1::::<>SceneTree<><>0<>0<><>::
 test_neon_3act_flow.gd::GDScript::7571996130416526908::1796234925::0::1::::<>SceneTree<><>0<>0<><>::
 test_underground_3stage_flow.gd::GDScript::2963262838704667589::1796235457::0::1::::<>SceneTree<><>0<>0<><>::
 test_vertical_slice.gd::GDScript::6523784147074254579::1796225078::0::1::::<>SceneTree<><>0<>0<><>::

@@ -25,7 +25,7 @@ func _read_initial_web_config() -> void:
 				session_id: cfg.sessionId || params.get('session') || '',
 				music_volume: typeof cfg.musicVolume === 'number' ? cfg.musicVolume : parseFloat(params.get('music') || '0.75'),
 				sfx_volume: typeof cfg.sfxVolume === 'number' ? cfg.sfxVolume : parseFloat(params.get('sfx') || '0.85'),
-				touch: !!(cfg.touch || params.get('touch') === '1' || ('ontouchstart' in window))
+				touch: !!(cfg.touch !== undefined ? cfg.touch : (params.get('touch') !== null ? params.get('touch') === '1' : (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0))))
 			});
 		} catch (e) {
 			return '{}';
@@ -47,8 +47,7 @@ func _read_initial_web_config() -> void:
 				GameState.session_id = sid
 			if d.has("music_volume") and d.has("sfx_volume"):
 				GameState.apply_audio_settings(float(d["music_volume"]), float(d["sfx_volume"]))
-			if bool(d.get("touch", false)):
-				GameState.is_touch_device = true
+			GameState.set_touch_device(bool(d.get("touch", false)))
 
 
 func _register_web_listener() -> void:

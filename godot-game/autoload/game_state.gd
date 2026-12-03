@@ -7,6 +7,7 @@ signal pause_changed(paused: bool)
 signal settings_changed()
 signal lives_changed(current_lives: int, max_lives: int)
 signal player_died()
+signal touch_device_changed(enabled: bool)
 
 const DEFAULT_PLAYER_NAME := "Peserta"
 const MAX_LIVES := 3
@@ -36,7 +37,15 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	session_id = _generate_session_id()
 	session_start_msec = Time.get_ticks_msec()
-	is_touch_device = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	if OS.has_feature("web"):
+		is_touch_device = OS.has_feature("mobile")
+	else:
+		is_touch_device = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+
+
+func set_touch_device(enabled: bool) -> void:
+	is_touch_device = enabled
+	touch_device_changed.emit(enabled)
 
 
 func sanitize_player_name(raw_name: String) -> String:

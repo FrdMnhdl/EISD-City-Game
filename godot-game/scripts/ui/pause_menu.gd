@@ -94,6 +94,7 @@ func _build_ui() -> void:
 	_touch_check.text = "Tampilkan Tombol Sentuh"
 	_touch_check.button_pressed = GameState.is_touch_device
 	_touch_check.toggled.connect(func(on: bool) -> void:
+		GameState.set_touch_device(on)
 		touch_toggle_changed.emit(on)
 	)
 	vbox.add_child(_touch_check)
@@ -137,6 +138,7 @@ func _on_pause_changed(paused: bool) -> void:
 	if paused:
 		_music_slider.value = GameState.music_volume
 		_sfx_slider.value = GameState.sfx_volume
+		_touch_check.set_pressed_no_signal(GameState.is_touch_device)
 
 
 func _unhandled_input(event: InputEvent) -> void:

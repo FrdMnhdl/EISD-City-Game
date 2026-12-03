@@ -3,6 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { submitGameResult } from "../services/leaderboardService";
 import { loadActiveSession, loadAudioSettings, saveLastResult } from "../services/sessionStore";
 import type { GameResultRecord } from "../types/game";
+import {
+  enterLandscapeFullscreen,
+  isMobileLandscapeFullscreenReady,
+  isMobileTouchDevice,
+} from "../utils/mobileViewport";
 
 export const PlayPage: React.FC = () => {
   const navigate = useNavigate();
@@ -14,8 +19,9 @@ export const PlayPage: React.FC = () => {
 
   const [godotReady, setGodotReady] = useState(false);
   const [statusText, setStatusText] = useState("Memuat EISD City...");
-  const [isPortraitMobile, setIsPortraitMobile] = useState(false);
-  const [dismissPortraitNotice, setDismissPortraitNotice] = useState(false);
+  const isMobile = useMemo(() => isMobileTouchDevice(), []);
+  const [needsLandscapeGate, setNeedsLandscapeGate] = useState(() => !isMobileLandscapeFullscreenReady());
+  const [switchingLandscape, setSwitchingLandscape] = useState(false);
 
   useEffect(() => {
     if (!session) {
@@ -23,13 +29,14 @@ export const PlayPage: React.FC = () => {
       return;
     }
 
-    const checkOrientation = () => {
-      const narrow = window.innerWidth < 760;
-      const portrait = window.innerHeight > window.innerWidth;
-      setIsPortraitMobile(narrow && portrait);
+    const checkOrientationAndFullscreen = () => {
+      setNeedsLandscapeGate(!isMobileLandscapeFullscreenReady());
     };
-    checkOrientation();
-    window.addEventListener("resize", checkOrientation);
+    checkOrientationAndFullscreen();
+    window.addEventListener("resize", checkOrientationAndFullscreen);
+    window.addEventListener("orientationchange", checkOrientationAndFullscreen);
+    document.addEventListener("fullscreenchange", checkOrientationAndFullscreen);
+    document.addEventListener("webkitfullscreenchange", checkOrientationAndFullscreen);
 
     const handleBridgeMessage = async (ev: MessageEvent) => {
       const msg = ev.data;
@@ -98,22 +105,30 @@ export const PlayPage: React.FC = () => {
 
     window.addEventListener("message", handleBridgeMessage);
     return () => {
-      window.removeEventListener("resize", checkOrientation);
+      window.removeEventListener("resize", checkOrientationAndFullscreen);
+      window.removeEventListener("orientationchange", checkOrientationAndFullscreen);
+      document.removeEventListener("fullscreenchange", checkOrientationAndFullscreen);
+      document.removeEventListener("webkitfullscreenchange", checkOrientationAndFullscreen);
       window.removeEventListener("message", handleBridgeMessage);
     };
-  }, [audio, navigate, session]);
+  }, [audio, isMobile, navigate, session]);
 
   if (!session) return null;
-
-  const isTouch =
-    typeof window !== "undefined" &&
-    ("ontouchstart" in window || navigator.maxTouchPoints > 0);
 
   const gameUrl = `/game/index.html?player=${encodeURIComponent(
     session.playerName
   )}&gender=${encodeURIComponent(session.characterGender)}&session=${encodeURIComponent(
     session.sessionId
-  )}&music=${audio.musicVolume}&sfx=${audio.sfxVolume}&touch=${isTouch ? "1" : "0"}`;
+  )}&music=${audio.musicVolume}&sfx=${audio.sfxVolume}&touch=${isMobile ? "1" : "0"}`;
+
+  const handleSwitchToLandscape = async () => {
+    setSwitchingLandscape(true);
+    await enterLandscapeFullscreen();
+    window.setTimeout(() => {
+      setNeedsLandscapeGate(!isMobileLandscapeFullscreenReady());
+      setSwitchingLandscape(false);
+    }, 150);
+  };
 
   return (
     <div className="play-viewport">
@@ -123,6 +138,7 @@ export const PlayPage: React.FC = () => {
         title="CODE IN CONTEXT — EISD CITY: SYSTEM RECOVERY"
         className="godot-frame"
         allow="autoplay; fullscreen"
+        allowFullScreen
       />
 
       {!godotReady && (
@@ -136,19 +152,20 @@ export const PlayPage: React.FC = () => {
         </div>
       )}
 
-      {isPortraitMobile && !dismissPortraitNotice && (
+      {needsLandscapeGate && (
         <div className="portrait-overlay">
           <div className="portrait-box">
-            <h2>Putar Perangkat ke Mode Lanskap</h2>
+            <h2>Beralih ke Mode Lanskap &amp; Layar Penuh</h2>
             <p>
-              Untuk pengalaman bermain dan tombol kontrol terbaik, putar ponsel kamu secara mendatar (landscape).
+              Tekan tombol di bawah agar game otomatis masuk ke tampilan lanskap dan layar penuh di ponsel kamu.
             </p>
             <button
               type="button"
-              className="btn-secondary"
-              onClick={() => setDismissPortraitNotice(true)}
+              className="btn-primary landscape-cta-btn"
+              disabled={switchingLandscape}
+              onClick={handleSwitchToLandscape}
             >
-              Lanjutkan di Mode Potret
+              {switchingLandscape ? "MENGATUR LAYAR..." : "BERALIH KE MODE LANDSCAPE"}
             </button>
           </div>
         </div>

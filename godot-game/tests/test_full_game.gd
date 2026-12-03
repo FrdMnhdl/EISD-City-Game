@@ -34,6 +34,7 @@ func run_all() -> void:
 	await test_laser_hazard_states_and_collision()
 	await test_boss_defense_layers()
 	await test_boss_death_restart_and_time_scale(gs)
+	await test_mobile_touch_hud_autodetect(gs)
 	test_audio_single_bgm_rule(am)
 
 
@@ -197,6 +198,40 @@ func test_boss_death_restart_and_time_scale(gs: Node) -> void:
 	core.queue_free()
 	hud.queue_free()
 	cam.queue_free()
+	await process_frame
+
+
+func test_mobile_touch_hud_autodetect(gs: Node) -> void:
+	gs.call("start_new_session", "MobileUser", "eisd-test-mob-01")
+	gs.call("set_area", "data_underground", "Data Underground")
+	var hud := CanvasLayer.new()
+	hud.set_script(load("res://scripts/ui/hud_controller.gd"))
+	root.add_child(hud)
+	await process_frame
+
+	hud.call("set_gameplay_controls_allowed", true)
+	var touch_root: Control = hud.get("_touch_root")
+	assert_true(touch_root != null, "touch_root_exists")
+
+	# PC mode -> touch controls must stay hidden
+	gs.call("set_touch_device", false)
+	assert_eq(touch_root.visible, false, "pc_hides_touch_controls")
+
+	# Mobile mode -> touch controls must appear automatically without manual toggle
+	gs.call("set_touch_device", true)
+	assert_eq(touch_root.visible, true, "mobile_shows_touch_controls_auto")
+
+	# Verify enlarged inward layout & spacing
+	var left_pad: HBoxContainer = touch_root.get_child(0) as HBoxContainer
+	var btn_jump: Button = touch_root.get_child(1) as Button
+	assert_true(left_pad.offset_left >= 100.0, "left_pad_away_from_left_edge")
+	assert_true(left_pad.offset_bottom <= -70.0, "left_pad_away_from_bottom_edge")
+	assert_true(left_pad.get_theme_constant("separation") >= 50, "left_right_wide_separation")
+	assert_true(btn_jump.custom_minimum_size.x >= 170.0 and btn_jump.custom_minimum_size.y >= 120.0, "jump_button_enlarged")
+	assert_true(btn_jump.offset_right <= -100.0, "jump_button_away_from_right_edge")
+
+	gs.call("set_touch_device", false)
+	hud.queue_free()
 	await process_frame
 
 
