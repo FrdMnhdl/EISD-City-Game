@@ -1,0 +1,36 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/player_controller.gd" id="1_ctrl"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_1"]
+radius = 9.0
+height = 42.0
+
+[node name="Player" type="CharacterBody2D" groups=["player"]]
+collision_layer = 1
+collision_mask = 2
+script = ExtResource("1_ctrl")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+texture_filter = 1
+position = Vector2(0, -32)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -21)
+shape = SubResource("CapsuleShape2D_1")
+
+[node name="DustParticles" type="CPUParticles2D" parent="."]
+position = Vector2(0, -2)
+emitting = false
+amount = 8
+one_shot = true
+explosiveness = 0.85
+lifetime = 0.32
+direction = Vector2(0, -1)
+spread = 70.0
+gravity = Vector2(0, 180)
+initial_velocity_min = 25.0
+initial_velocity_max = 65.0
+scale_amount_min = 2.0
+scale_amount_max = 3.5
+color = Color(0.0, 0.94, 0.78, 0.75)

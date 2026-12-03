@@ -1,0 +1,82 @@
+{
+  "fetched_at": "2026-12-03T09:03:45.564Z",
+  "tracks": [
+    {
+      "slot": "bgm_main_menu",
+      "role": "Main Menu — Futuristic Ambient",
+      "title": "Crickets - General calm ambient music",
+      "author": "MintyLad",
+      "license": "CC0 1.0 (Public Domain)",
+      "source_url": "https://opengameart.org/content/crickets-general-calm-ambient-music",
+      "file_url": "https://opengameart.org/sites/default/files/crickets_3.mp3",
+      "duration_seconds": 212.7,
+      "godot_path": "godot-game/assets/audio/music/bgm_main_menu.ogg"
+    },
+    {
+      "slot": "bgm_neon_chase",
+      "role": "Neon District — Energetic Cyberpunk Chase",
+      "title": "Eyeless (Retrowave)",
+      "author": "OpenGameArt Contributor",
+      "license": "CC0 1.0 (Public Domain)",
+      "source_url": "https://opengameart.org/content/eyeless-retrowave",
+      "file_url": "https://opengameart.org/sites/default/files/eyeless_0.wav",
+      "duration_seconds": 211,
+      "godot_path": "godot-game/assets/audio/music/bgm_neon_chase.ogg"
+    },
+    {
+      "slot": "bgm_data_underground",
+      "role": "Data Underground — Dark Industrial Suspense",
+      "title": "Dark Ambient Loop 13",
+      "author": "farcodev",
+      "license": "CC-BY 3.0",
+      "source_url": "https://opengameart.org/content/dark-ambient-loop-13",
+      "file_url": "https://opengameart.org/sites/default/files/Dark%20_Atmosphere13_Looped_24bit.wav",
+      "duration_seconds": 115.2,
+      "godot_path": "godot-game/assets/audio/music/bgm_data_underground.ogg"
+    },
+    {
+      "slot": "bgm_system_core",
+      "role": "System Core — Dramatic Electronic Atmosphere",
+      "title": "Cyberpunk Moonlight Sonata",
+      "author": "withthelove",
+      "license": "CC0 1.0 (Public Domain)",
+      "source_url": "https://opengameart.org/content/cyberpunk-moonlight-sonata",
+      "file_url": "https://opengameart.org/sites/default/files/Cyberpunk%20Moonlight%20Sonata_0.mp3",
+      "duration_seconds": 116.7,
+      "godot_path": "godot-game/assets/audio/music/bgm_system_core.ogg"
+    },
+    {
+      "slot": "bgm_boss_battle",
+      "role": "Boss Battle — Epic Dark Orchestral Electronic",
+      "title": "Space Boss Battle Theme",
+      "author": "ninjabit",
+      "license": "CC-BY 3.0",
+      "source_url": "https://opengameart.org/content/space-boss-battle-theme",
+      "file_url": "https://opengameart.org/sites/default/files/Orbital%20Colossus_0.mp3",
+      "duration_seconds": 151.4,
+      "godot_path": "godot-game/assets/audio/music/bgm_boss_battle.ogg"
+    },
+    {
+      "slot": "bgm_ending",
+      "role": "Ending — Emotional Victory Theme",
+      "title": "RPG Town/Travel or Credits Song",
+      "author": "KumoKairo",
+      "license": "CC-BY 3.0",
+      "source_url": "https://opengameart.org/content/rpg-towntravel-or-credits-song",
+      "file_url": "https://opengameart.org/sites/default/files/Chippytoon.wav",
+      "duration_seconds": 106.3,
+      "godot_path": "godot-game/assets/audio/music/bgm_ending.ogg"
+    },
+    {
+      "slot": "bgm_leviathan_boss",
+      "role": "Data Leviathan Boss — Aggressive Industrial Cyber Boss",
+      "title": "Final/Boss Battle #1",
+      "author": "JustusPan",
+      "license": "CC-BY 4.0",
+      "source_url": "https://opengameart.org/content/finalboss-battle-1",
+      "file_url": "https://opengameart.org/sites/default/files/Final%20Boss%20Battle%206%20V1.WAV",
+      "duration_seconds": 98.5,
+      "godot_path": "godot-game/assets/audio/music/bgm_leviathan_boss.ogg"
+    }
+  ]
+}

@@ -1,0 +1,315 @@
+{
+  "generated_at": "2026-12-02T15:20:51.554Z",
+  "qa": [
+    {
+      "name": "player_idle.png",
+      "width": 256,
+      "height": 64,
+      "transparent_ratio": 0.837,
+      "unique_colors": 2122
+    },
+    {
+      "name": "player_run.png",
+      "width": 384,
+      "height": 64,
+      "transparent_ratio": 0.842,
+      "unique_colors": 2874
+    },
+    {
+      "name": "player_jump.png",
+      "width": 192,
+      "height": 64,
+      "transparent_ratio": 0.844,
+      "unique_colors": 1612
+    },
+    {
+      "name": "player_fall.png",
+      "width": 64,
+      "height": 64,
+      "transparent_ratio": 0.83,
+      "unique_colors": 623
+    },
+    {
+      "name": "player_hurt.png",
+      "width": 128,
+      "height": 64,
+      "transparent_ratio": 0.831,
+      "unique_colors": 619
+    },
+    {
+      "name": "hound_run.png",
+      "width": 384,
+      "height": 64,
+      "transparent_ratio": 0.777,
+      "unique_colors": 3392
+    },
+    {
+      "name": "hound_lunge.png",
+      "width": 384,
+      "height": 64,
+      "transparent_ratio": 0.753,
+      "unique_colors": 3679
+    },
+    {
+      "name": "boss_idle.png",
+      "width": 240,
+      "height": 240,
+      "transparent_ratio": 0.637,
+      "unique_colors": 9183
+    },
+    {
+      "name": "boss_charge.png",
+      "width": 240,
+      "height": 240,
+      "transparent_ratio": 0.653,
+      "unique_colors": 12099
+    },
+    {
+      "name": "boss_slam.png",
+      "width": 240,
+      "height": 240,
+      "transparent_ratio": 0.643,
+      "unique_colors": 12779
+    },
+    {
+      "name": "boss_damaged.png",
+      "width": 240,
+      "height": 240,
+      "transparent_ratio": 0.653,
+      "unique_colors": 10040
+    },
+    {
+      "name": "portrait_player.png",
+      "width": 160,
+      "height": 160,
+      "transparent_ratio": 0,
+      "unique_colors": 8031
+    },
+    {
+      "name": "portrait_professor.png",
+      "width": 160,
+      "height": 160,
+      "transparent_ratio": 0,
+      "unique_colors": 8065
+    },
+    {
+      "name": "portrait_boss.png",
+      "width": 160,
+      "height": 160,
+      "transparent_ratio": 0,
+      "unique_colors": 7755
+    },
+    {
+      "name": "neon_bg_sky.png",
+      "width": 640,
+      "height": 360,
+      "transparent_ratio": 0,
+      "unique_colors": 70456
+    },
+    {
+      "name": "neon_bg_mid.png",
+      "width": 640,
+      "height": 360,
+      "transparent_ratio": 0.321,
+      "unique_colors": 25388
+    },
+    {
+      "name": "underground_bg.png",
+      "width": 640,
+      "height": 360,
+      "transparent_ratio": 0,
+      "unique_colors": 9157
+    },
+    {
+      "name": "core_bg_arena.png",
+      "width": 640,
+      "height": 360,
+      "transparent_ratio": 0,
+      "unique_colors": 36714
+    },
+    {
+      "name": "prop_terminal.png",
+      "width": 64,
+      "height": 96,
+      "transparent_ratio": 0.719,
+      "unique_colors": 852
+    },
+    {
+      "name": "prop_laser_gate.png",
+      "width": 64,
+      "height": 96,
+      "transparent_ratio": 0.696,
+      "unique_colors": 949
+    },
+    {
+      "name": "prop_conduit.png",
+      "width": 64,
+      "height": 96,
+      "transparent_ratio": 0.727,
+      "unique_colors": 1079
+    },
+    {
+      "name": "prop_blast_door.png",
+      "width": 64,
+      "height": 96,
+      "transparent_ratio": 0.25,
+      "unique_colors": 1371
+    },
+    {
+      "name": "neon_tileset.png",
+      "width": 256,
+      "height": 128,
+      "transparent_ratio": 0.83,
+      "unique_colors": 6
+    },
+    {
+      "name": "underground_tileset.png",
+      "width": 256,
+      "height": 128,
+      "transparent_ratio": 0.83,
+      "unique_colors": 6
+    },
+    {
+      "name": "core_tileset.png",
+      "width": 256,
+      "height": 128,
+      "transparent_ratio": 0.83,
+      "unique_colors": 6
+    }
+  ],
+  "assets": [
+    {
+      "id": "player_idle",
+      "path": "godot-game/assets/sprites/player_idle.png",
+      "type": "sprite_sheet",
+      "size": "256x64",
+      "frame_size": "64x64",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "player_run",
+      "path": "godot-game/assets/sprites/player_run.png",
+      "type": "sprite_sheet",
+      "size": "384x64",
+      "frame_size": "64x64",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "player_jump",
+      "path": "godot-game/assets/sprites/player_jump.png",
+      "type": "sprite_sheet",
+      "size": "192x64",
+      "frame_size": "64x64",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "player_fall",
+      "path": "godot-game/assets/sprites/player_fall.png",
+      "type": "sprite_sheet",
+      "size": "64x64",
+      "frame_size": "64x64",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "player_hurt",
+      "path": "godot-game/assets/sprites/player_hurt.png",
+      "type": "sprite_sheet",
+      "size": "128x64",
+      "frame_size": "64x64",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "hound_run",
+      "path": "godot-game/assets/sprites/hound_run.png",
+      "type": "sprite_sheet",
+      "size": "384x64",
+      "frame_size": "96x64",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "hound_lunge",
+      "path": "godot-game/assets/sprites/hound_lunge.png",
+      "type": "sprite_sheet",
+      "size": "384x64",
+      "frame_size": "96x64",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "boss_idle",
+      "path": "godot-game/assets/sprites/boss_idle.png",
+      "type": "boss_sprite",
+      "size": "240x240",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "boss_charge",
+      "path": "godot-game/assets/sprites/boss_charge.png",
+      "type": "boss_sprite",
+      "size": "240x240",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "boss_slam",
+      "path": "godot-game/assets/sprites/boss_slam.png",
+      "type": "boss_sprite",
+      "size": "240x240",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "boss_damaged",
+      "path": "godot-game/assets/sprites/boss_damaged.png",
+      "type": "boss_sprite",
+      "size": "240x240",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "portrait_player",
+      "path": "godot-game/assets/portraits/portrait_player.png",
+      "type": "portrait",
+      "size": "160x160",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "portrait_professor",
+      "path": "godot-game/assets/portraits/portrait_professor.png",
+      "type": "portrait",
+      "size": "160x160",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "portrait_boss",
+      "path": "godot-game/assets/portraits/portrait_boss.png",
+      "type": "portrait",
+      "size": "160x160",
+      "source": "original_ai_assisted_normalized",
+      "license": "Project Original",
+      "technical_checks_passed": true
+    }
+  ]
+}

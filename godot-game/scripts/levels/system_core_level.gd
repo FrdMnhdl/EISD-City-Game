@@ -1,0 +1,1336 @@
+class_name SystemCoreLevel
+extends Node2D
+
+signal area_completed()
+
+const PLAYER_SCENE := preload("res://scenes/characters/player.tscn")
+const BOSS_SCRIPT := preload("res://scripts/boss/system_guardian_boss.gd")
+const LASER_SCENE := preload("res://scripts/hazards/laser_hazard.gd")
+
+const CENTER_FLOOR_Y := 304.0
+const SIDE_FLOOR_Y := 268.0
+const ABYSS_DEATH_Y := 378.0
+const QUESTIONS: Array[String] = ["core_q07", "core_q08", "core_q09"]
+const HIDDEN_WAVES_PER_PHASE: Array[int] = [3, 4, 4]
+const QUIZ_TIMER_SECS := 20.0
+
+var camera: CameraRig
+var hud: HudController
+var dialogue_ui: DialogueUI
+var quiz_ui: QuizUI
+
+var _player: PlayerController
+var _boss: Node2D
+
+# Clean Boss HUD (NO attack-count text — pure Boss Title & Shield Bar!)
+var _boss_bar_layer: CanvasLayer
+var _boss_panel: PanelContainer
+var _boss_hp_bar: ProgressBar
+var _boss_hp_label: Label
+var _flash_rect: ColorRect
+var _death_fade_rect: ColorRect
+
+# Dynamic Per-Phase Arena Containers (swaps indoor reactor -> outdoor storm sky-bridge -> shattered sky-void!)
+var _env_container: Node2D
+var _platforms_container: Node2D
+var _approach_platform_root: Node2D
+var _left_lockdown_wall: StaticBody2D
+var _left_barrier_vis: ColorRect
+var _right_barrier_vis: ColorRect
+var _bridge_trigger: Area2D
+var _approach_arrow: Polygon2D
+
+var _objective_arrow: Polygon2D
+var _console_node: Node2D
+var _console_area: Area2D
+var _console_sprite: Sprite2D
+var _tex_term_error: Texture2D
+var _tex_term_fixed: Texture2D
+var _tex_core_bg: Texture2D
+var _tex_neon_sky: Texture2D
+var _tex_neon_mid: Texture2D
+var _tex_core_tileset: Texture2D
+var _tex_hover_plat: Texture2D
+var _counter_beam: Line2D
+
+var _approach_hover_plats: Array[Dictionary] = []
+var _approach_crates: Array[Dictionary] = []
+var _approach_conduits: Array[Dictionary] = []
+var _preboss_checkpoint_reached: bool = false
+var _preboss_beacon: ColorRect
+
+var _active_console_spots: Array[Vector2] = []
+var _phase_index: int = 0
+var _attack_index: int = 0
+var _attacks_survived_in_phase: int = 0
+var _required_waves: int = 3
+var _attack_cooldown: float = 1.1
+var _console_ready: bool = false
+var _intro_triggered: bool = false
+var _battle_active: bool = false
+var _handling_fall: bool = false
+var _death_queued: bool = false
+var _transitioning: bool = false
+var _pulse_t: float = 0.0
+var _storm_flash_timer: float = 3.2
+var _flash_tween: Tween
+var _fade_tween: Tween
+
+
+func setup(p_cam: CameraRig, p_hud: HudController, p_dialogue: DialogueUI, p_quiz: QuizUI) -> void:
+	camera = p_cam
+	hud = p_hud
+	dialogue_ui = p_dialogue
+	quiz_ui = p_quiz
+
+
+func _ready() -> void:
+	Engine.time_scale = 1.0
+	_tex_core_bg = load("res://assets/environments/core_bg_arena.png") as Texture2D
+	_tex_neon_sky = load("res://assets/environments/neon_bg_sky.png") as Texture2D
+	_tex_neon_mid = load("res://assets/environments/neon_bg_mid.png") as Texture2D
+	_tex_core_tileset = load("res://assets/tiles/core_tileset.png") as Texture2D
+	_tex_hover_plat = load("res://assets/sprites/bridge_hover_platform.png") as Texture2D
+	GameState.reset_lives()
+	_build_base_structure()
+	_build_arena_stage(1, true)
+	_spawn_actors()
+	_build_boss_hud()
+
+	if camera:
+		camera.lock_to_fixed_position = false
+		camera.follow_target = _player
+		camera.follow_offset = Vector2(56.0, -52.0)
+		camera.zoom = Vector2(2.0, 2.0)
+		camera.limit_left = -1140
+		camera.limit_right = 650
+		camera.limit_top = -40
+		camera.limit_bottom = 380
+
+	if hud:
+		hud.touch_left_changed.connect(_on_touch_left)
+		hud.touch_right_changed.connect(_on_touch_right)
+		hud.touch_jump_changed.connect(_on_touch_jump)
+		hud.set_chase_meter_visible(false)
+		hud.set_gameplay_controls_allowed(true)
+		hud.set_objective("LEWATI KORIDOR REAKTOR MENUJU JEMBATAN INTI SYSTEM CORE!")
+
+	if quiz_ui:
+		quiz_ui.answer_correct.connect(_on_quiz_correct)
+		quiz_ui.answer_wrong.connect(_on_quiz_wrong)
+		quiz_ui.quiz_timed_out.connect(_on_quiz_timeout)
+
+	GameState.set_area("system_core", "System Core")
+	AudioManager.play_bgm("system_core", 0.9)
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+	if hud:
+		if hud.touch_left_changed.is_connected(_on_touch_left):
+			hud.touch_left_changed.disconnect(_on_touch_left)
+		if hud.touch_right_changed.is_connected(_on_touch_right):
+			hud.touch_right_changed.disconnect(_on_touch_right)
+		if hud.touch_jump_changed.is_connected(_on_touch_jump):
+			hud.touch_jump_changed.disconnect(_on_touch_jump)
+	if quiz_ui:
+		if quiz_ui.answer_correct.is_connected(_on_quiz_correct):
+			quiz_ui.answer_correct.disconnect(_on_quiz_correct)
+		if quiz_ui.answer_wrong.is_connected(_on_quiz_wrong):
+			quiz_ui.answer_wrong.disconnect(_on_quiz_wrong)
+		if quiz_ui.quiz_timed_out.is_connected(_on_quiz_timeout):
+			quiz_ui.quiz_timed_out.disconnect(_on_quiz_timeout)
+
+
+func _on_touch_left(p: bool) -> void:
+	if is_instance_valid(_player):
+		_player.set_virtual_left(p)
+
+
+func _on_touch_right(p: bool) -> void:
+	if is_instance_valid(_player):
+		_player.set_virtual_right(p)
+
+
+func _on_touch_jump(p: bool) -> void:
+	if is_instance_valid(_player):
+		_player.set_virtual_jump(p)
+
+
+func _build_base_structure() -> void:
+	_env_container = Node2D.new()
+	_env_container.name = "ArenaEnv"
+	add_child(_env_container)
+
+	_platforms_container = Node2D.new()
+	_platforms_container.name = "ArenaPlatforms"
+	add_child(_platforms_container)
+
+	# Outer approach walls (NO safety floor under abyss — falling off platforms is LETHAL!)
+	_add_solid(self, Vector2(-1148.0, 180.0), Vector2(16.0, 420.0))
+	_add_solid(self, Vector2(634.0, 180.0), Vector2(12.0, 420.0))
+
+	# Pre-Boss Reactor Corridor Journey (x = -1140..18) with laser gates, chasm hover platforms & cargo hazards!
+	_approach_platform_root = Node2D.new()
+	add_child(_approach_platform_root)
+	_build_industrial_platform(_approach_platform_root, Vector2(-1140.0, SIDE_FLOOR_Y), 340.0, false, Color(0.32, 0.36, 0.44, 1.0))
+	_spawn_approach_hover_platform(Vector2(-720.0, SIDE_FLOOR_Y + 4.0), 88.0, 38.0, 1.8)
+	_build_industrial_platform(_approach_platform_root, Vector2(-640.0, SIDE_FLOOR_Y), 280.0, false, Color(0.32, 0.36, 0.44, 1.0))
+	_spawn_approach_hover_platform(Vector2(-285.0, SIDE_FLOOR_Y - 2.0), 86.0, 34.0, 2.1)
+	_build_industrial_platform(_approach_platform_root, Vector2(-210.0, SIDE_FLOOR_Y), 228.0, false, Color(0.32, 0.36, 0.44, 1.0))
+	_build_preboss_corridor_obstacles()
+
+	_left_barrier_vis = ColorRect.new()
+	_left_barrier_vis.position = Vector2(4.0, -40.0)
+	_left_barrier_vis.size = Vector2(8.0, 320.0)
+	_left_barrier_vis.color = Color(1.0, 0.22, 0.3, 0.85)
+	_left_barrier_vis.visible = false
+	_left_barrier_vis.z_index = 12
+	add_child(_left_barrier_vis)
+
+	_right_barrier_vis = ColorRect.new()
+	_right_barrier_vis.position = Vector2(628.0, -40.0)
+	_right_barrier_vis.size = Vector2(8.0, 320.0)
+	_right_barrier_vis.color = Color(1.0, 0.22, 0.3, 0.85)
+	_right_barrier_vis.visible = false
+	_right_barrier_vis.z_index = 12
+	add_child(_right_barrier_vis)
+
+	_approach_arrow = Polygon2D.new()
+	_approach_arrow.polygon = PackedVector2Array([
+		Vector2(-3.5, -16), Vector2(3.5, -16), Vector2(3.5, -5),
+		Vector2(9, -5), Vector2(0, 6), Vector2(-9, -5), Vector2(-3.5, -5),
+	])
+	_approach_arrow.color = Color(0.0, 0.94, 0.78, 0.95)
+	_approach_arrow.position = Vector2(310.0, CENTER_FLOOR_Y - 62.0)
+	_approach_arrow.z_index = 15
+	add_child(_approach_arrow)
+
+	_bridge_trigger = Area2D.new()
+	_bridge_trigger.collision_layer = 8
+	_bridge_trigger.collision_mask = 1
+	var trig_col := CollisionShape2D.new()
+	var trig_sh := RectangleShape2D.new()
+	trig_sh.size = Vector2(180.0, 150.0)
+	trig_col.shape = trig_sh
+	trig_col.position = Vector2(310.0, CENTER_FLOOR_Y - 60.0)
+	_bridge_trigger.add_child(trig_col)
+	add_child(_bridge_trigger)
+	_bridge_trigger.body_entered.connect(_on_bridge_entered)
+
+	# Dynamic Override Console: Starts RED (prop_terminal_error), turns BLUE (prop_terminal) when answered! (NO blue ColorRect!)
+	_tex_term_error = load("res://assets/sprites/prop_terminal_error.png") as Texture2D
+	_tex_term_fixed = load("res://assets/sprites/prop_terminal.png") as Texture2D
+
+	_console_node = Node2D.new()
+	_console_node.position = Vector2(540.0, SIDE_FLOOR_Y)
+	_console_node.visible = false
+	_console_node.z_index = 4
+	add_child(_console_node)
+
+	_console_sprite = Sprite2D.new()
+	_console_sprite.texture = _tex_term_error if _tex_term_error else _tex_term_fixed
+	_console_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_console_sprite.position = Vector2(0.0, -46.0)
+	_console_node.add_child(_console_sprite)
+
+	_console_area = Area2D.new()
+	_console_area.collision_layer = 8
+	_console_area.collision_mask = 1
+	var c_col := CollisionShape2D.new()
+	var c_sh := RectangleShape2D.new()
+	c_sh.size = Vector2(46.0, 64.0)
+	c_col.shape = c_sh
+	c_col.position = Vector2(0.0, -32.0)
+	_console_area.add_child(c_col)
+	_console_node.add_child(_console_area)
+	_console_area.body_entered.connect(_on_console_entered)
+
+	# Clean vertical downward-pointing Arrow ONLY above active terminal!
+	_objective_arrow = Polygon2D.new()
+	_objective_arrow.polygon = PackedVector2Array([
+		Vector2(-3.5, -18), Vector2(3.5, -18), Vector2(3.5, -6),
+		Vector2(10, -6), Vector2(0, 6), Vector2(-10, -6), Vector2(-3.5, -6),
+	])
+	_objective_arrow.color = Color(0.0, 0.96, 0.82, 0.98)
+	_objective_arrow.visible = false
+	_objective_arrow.z_index = 18
+	add_child(_objective_arrow)
+
+	_counter_beam = Line2D.new()
+	_counter_beam.width = 10.0
+	_counter_beam.default_color = Color(0.0, 0.98, 0.85, 0.0)
+	_counter_beam.z_index = 15
+	add_child(_counter_beam)
+
+
+# Rebuilds Environment + Lethal-Abyss Platform Layout for Stage 1 (Reactor), Stage 2 (Outdoor Storm Sky-Bridge), Stage 3 (Shattered Sky-Void)!
+func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
+	for child in _env_container.get_children():
+		child.queue_free()
+	for child in _platforms_container.get_children():
+		child.queue_free()
+
+	# Deep abyssal backdrop across full ultrawide span
+	var chasm := ColorRect.new()
+	chasm.position = Vector2(-720.0, -240.0)
+	chasm.size = Vector2(2680.0, 880.0)
+	chasm.z_index = -30
+	_env_container.add_child(chasm)
+
+	if stage == 1:
+		# STAGE 1 ARENA: INDOOR SYSTEM CORE REACTOR BRIDGE (32px lethal side gaps)
+		chasm.color = Color(0.03, 0.02, 0.03, 1.0)
+		var bg_tex := _tex_core_bg
+		for idx in range(-2, 2):
+			var bg := Sprite2D.new()
+			bg.texture = bg_tex
+			bg.centered = false
+			bg.flip_h = (posmod(idx, 2) == 1)
+			bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			bg.position = Vector2(float(idx) * 640.0, -14.0)
+			bg.modulate = Color(0.74, 0.72, 0.78, 1.0)
+			bg.z_index = -26
+			_env_container.add_child(bg)
+
+		for px: float in [-980.0, -760.0, -520.0, -380.0, -220.0, -60.0, 60.0, 580.0, 730.0]:
+			var truss := ColorRect.new()
+			truss.position = Vector2(px, -80.0)
+			truss.size = Vector2(28.0, 480.0)
+			truss.color = Color(0.08, 0.06, 0.07, 0.9)
+			truss.z_index = -24
+			_env_container.add_child(truss)
+
+		for cx: float in [202.0, 224.0, 416.0, 438.0]:
+			var cable := ColorRect.new()
+			cable.position = Vector2(cx, -80.0)
+			cable.size = Vector2(3.0, 460.0)
+			cable.color = Color(0.14, 0.16, 0.2, 0.95)
+			cable.z_index = -1
+			_env_container.add_child(cable)
+
+		# Platforms: Left Catwalk (14..162) [32px abyss gap] Center Bridge (194..446) [32px abyss gap] Right Catwalk (478..626)
+		var left_x: float = 14.0
+		var left_w: float = 166.0 if is_initial_walkin else 148.0
+		_build_industrial_platform(_platforms_container, Vector2(left_x, SIDE_FLOOR_Y), left_w, false, Color(0.32, 0.36, 0.44, 1.0))
+		_build_industrial_platform(_platforms_container, Vector2(194.0, CENTER_FLOOR_Y), 252.0, true, Color(0.34, 0.38, 0.46, 1.0))
+		_build_industrial_platform(_platforms_container, Vector2(478.0, SIDE_FLOOR_Y), 148.0, false, Color(0.32, 0.36, 0.44, 1.0))
+		_active_console_spots = [
+			Vector2(88.0, SIDE_FLOOR_Y),
+			Vector2(552.0, SIDE_FLOOR_Y),
+			Vector2(320.0, CENTER_FLOOR_Y),
+		]
+
+	elif stage == 2:
+		# STAGE 2 ARENA: OUTDOOR ROOFTOP THUNDERSTORM SKY-BRIDGE (4 suspended decks, 44-46px lethal abyss gaps!)
+		chasm.color = Color(0.05, 0.03, 0.1, 1.0)
+		var sky_tex := _tex_neon_sky
+		var mid_tex := _tex_neon_mid
+		for i in range(-1, 3):
+			var s := Sprite2D.new()
+			s.texture = sky_tex
+			s.centered = false
+			s.flip_h = (posmod(i, 2) == 1)
+			s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			s.position = Vector2(i * 640.0, -18.0)
+			s.modulate = Color(0.75, 0.45, 0.62, 1.0)
+			s.z_index = -26
+			_env_container.add_child(s)
+
+			var m := Sprite2D.new()
+			m.texture = mid_tex
+			m.centered = false
+			m.flip_h = (posmod(i, 2) == 1)
+			m.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			m.position = Vector2(i * 640.0, 38.0)
+			m.modulate = Color(0.58, 0.36, 0.48, 0.85)
+			m.z_index = -22
+			_env_container.add_child(m)
+
+		var storm_rain := CPUParticles2D.new()
+		storm_rain.position = Vector2(320.0, -30.0)
+		storm_rain.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		storm_rain.emission_rect_extents = Vector2(540.0, 4.0)
+		storm_rain.amount = 40
+		storm_rain.lifetime = 0.8
+		storm_rain.direction = Vector2(-0.38, 1.0)
+		storm_rain.spread = 4.0
+		storm_rain.gravity = Vector2.ZERO
+		storm_rain.initial_velocity_min = 410.0
+		storm_rain.initial_velocity_max = 520.0
+		storm_rain.color = Color(1.0, 0.52, 0.68, 0.38)
+		storm_rain.z_index = 14
+		_env_container.add_child(storm_rain)
+
+		# 4 Outdoor Sky-Bridge Rooftop Decks with open storm abyss between every deck!
+		_build_industrial_platform(_platforms_container, Vector2(18.0, 264.0), 124.0, false, Color(0.28, 0.34, 0.46, 1.0))
+		_build_industrial_platform(_platforms_container, Vector2(186.0, 298.0), 112.0, true, Color(0.32, 0.36, 0.48, 1.0))
+		_build_industrial_platform(_platforms_container, Vector2(342.0, 298.0), 112.0, true, Color(0.32, 0.36, 0.48, 1.0))
+		_build_industrial_platform(_platforms_container, Vector2(498.0, 264.0), 124.0, false, Color(0.28, 0.34, 0.46, 1.0))
+		_active_console_spots = [
+			Vector2(80.0, 264.0),
+			Vector2(560.0, 264.0),
+			Vector2(242.0, 298.0),
+			Vector2(398.0, 298.0),
+		]
+
+	else:
+		# STAGE 3 ARENA: APOCALYPTIC SHATTERED SKY-VOID (5 smaller floating islands over blazing crimson abyss!)
+		chasm.color = Color(0.09, 0.01, 0.04, 1.0)
+		var sky_tex := _tex_neon_sky
+		for i in range(-1, 3):
+			var s := Sprite2D.new()
+			s.texture = sky_tex
+			s.centered = false
+			s.flip_h = (posmod(i, 2) == 1)
+			s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			s.position = Vector2(i * 640.0, -10.0)
+			s.modulate = Color(0.95, 0.24, 0.38, 0.65)
+			s.z_index = -26
+			_env_container.add_child(s)
+
+		# Rising abyssal crimson embers from below the shattered islands!
+		var embers := CPUParticles2D.new()
+		embers.position = Vector2(320.0, 380.0)
+		embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		embers.emission_rect_extents = Vector2(420.0, 10.0)
+		embers.amount = 26
+		embers.lifetime = 1.6
+		embers.direction = Vector2(0, -1)
+		embers.spread = 20.0
+		embers.gravity = Vector2(0, -40)
+		embers.initial_velocity_min = 60.0
+		embers.initial_velocity_max = 150.0
+		embers.scale_amount_min = 2.0
+		embers.scale_amount_max = 4.5
+		embers.color = Color(1.0, 0.18, 0.42, 0.85)
+		embers.z_index = -2
+		_env_container.add_child(embers)
+
+		# 5 Shattered High-Altitude Islands (every gap 28..50px -> tense yet 100% fair!)
+		_build_industrial_platform(_platforms_container, Vector2(20.0, 256.0), 104.0, false, Color(0.36, 0.22, 0.3, 1.0))
+		_build_industrial_platform(_platforms_container, Vector2(174.0, 292.0), 78.0, false, Color(0.38, 0.24, 0.32, 1.0))
+		_build_industrial_platform(_platforms_container, Vector2(280.0, 308.0), 80.0, true, Color(0.42, 0.24, 0.3, 1.0))
+		_build_industrial_platform(_platforms_container, Vector2(388.0, 292.0), 78.0, false, Color(0.38, 0.24, 0.32, 1.0))
+		_build_industrial_platform(_platforms_container, Vector2(516.0, 256.0), 104.0, false, Color(0.36, 0.22, 0.3, 1.0))
+		_active_console_spots = [
+			Vector2(72.0, 256.0),
+			Vector2(568.0, 256.0),
+			Vector2(320.0, 308.0),
+		]
+
+
+func _build_industrial_platform(parent_node: Node2D, top_left: Vector2, width: float, is_central_hazard: bool, _deck_color: Color) -> void:
+	var holder := Node2D.new()
+	holder.position = top_left
+	holder.z_index = 1
+	parent_node.add_child(holder)
+
+	var tile_tex := _tex_core_tileset
+	if tile_tex:
+		var tile_cnt := int(ceil(width / 32.0))
+		for i in tile_cnt:
+			var seg_w := minf(32.0, width - float(i) * 32.0)
+			var top_sp := Sprite2D.new()
+			top_sp.texture = tile_tex
+			top_sp.region_enabled = true
+			var u := 32 if is_central_hazard else (96 if (i % 4 == 0) else 0)
+			top_sp.region_rect = Rect2(u, 0, seg_w, 32)
+			top_sp.centered = false
+			top_sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			top_sp.position = Vector2(float(i) * 32.0, 0.0)
+			holder.add_child(top_sp)
+
+			var sub_sp := Sprite2D.new()
+			sub_sp.texture = tile_tex
+			sub_sp.region_enabled = true
+			sub_sp.region_rect = Rect2(64, 0, seg_w, 32)
+			sub_sp.centered = false
+			sub_sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			sub_sp.position = Vector2(float(i) * 32.0, 32.0)
+			sub_sp.modulate = Color(0.85, 0.85, 0.9, 0.92)
+			holder.add_child(sub_sp)
+	else:
+		var deck := ColorRect.new()
+		deck.size = Vector2(width, 16.0)
+		deck.color = _deck_color
+		holder.add_child(deck)
+
+	var body := StaticBody2D.new()
+	body.collision_layer = 2
+	var col := CollisionShape2D.new()
+	var sh := RectangleShape2D.new()
+	sh.size = Vector2(width, 16.0)
+	col.shape = sh
+	col.one_way_collision = not is_central_hazard
+	col.position = top_left + Vector2(width * 0.5, 8.0)
+	body.add_child(col)
+	parent_node.add_child(body)
+
+
+func _add_solid(parent_node: Node2D, center: Vector2, sz: Vector2) -> StaticBody2D:
+	var body := StaticBody2D.new()
+	body.collision_layer = 2
+	var col := CollisionShape2D.new()
+	var sh := RectangleShape2D.new()
+	sh.size = sz
+	col.shape = sh
+	col.position = center
+	body.add_child(col)
+	parent_node.add_child(body)
+	return body
+
+
+func _spawn_actors() -> void:
+	_player = PLAYER_SCENE.instantiate() as PlayerController
+	_player.position = Vector2(-1040.0, SIDE_FLOOR_Y)
+	_player.auto_run_mode = false
+	_player.allow_jump = true
+	_player.controls_locked = false
+	_player.z_index = 6
+	add_child(_player)
+
+	_boss = Node2D.new()
+	_boss.name = "SystemGuardian"
+	_boss.set_script(BOSS_SCRIPT)
+	_boss.position = Vector2(320.0, 445.0)
+	_boss.visible = false
+	_boss.set("camera", camera)
+	_boss.set("track_target", _player)
+	add_child(_boss)
+	_boss.connect("player_hit_by_attack", _on_player_hit_by_boss)
+	_boss.connect("attack_finished", _on_boss_attack_finished)
+
+
+func _build_boss_hud() -> void:
+	_boss_bar_layer = CanvasLayer.new()
+	_boss_bar_layer.layer = 12
+	add_child(_boss_bar_layer)
+
+	_flash_rect = ColorRect.new()
+	_flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_flash_rect.color = Color(1.0, 0.2, 0.3, 0.0)
+	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar_layer.add_child(_flash_rect)
+
+	_death_fade_rect = ColorRect.new()
+	_death_fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_death_fade_rect.color = Color(0.02, 0.03, 0.06, 0.0)
+	_death_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar_layer.add_child(_death_fade_rect)
+
+	# Clean Boss Health Bar ONLY (NO attack-count text!)
+	_boss_panel = PanelContainer.new()
+	_boss_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_boss_panel.offset_left = 300
+	_boss_panel.offset_right = -300
+	_boss_panel.offset_top = -54
+	_boss_panel.offset_bottom = -12
+	_boss_panel.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.02, 0.04, 0.88)
+	sb.border_color = Color(1.0, 0.35, 0.18, 0.88)
+	sb.set_border_width_all(1)
+	sb.border_width_left = 3
+	sb.border_width_right = 3
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	_boss_panel.add_theme_stylebox_override("panel", sb)
+	_boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar_layer.add_child(_boss_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 4)
+	_boss_panel.add_child(vbox)
+
+	_boss_hp_label = Label.new()
+	_boss_hp_label.text = "SYSTEM GUARDIAN MK-I"
+	_boss_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_hp_label.add_theme_font_size_override("font_size", 12)
+	_boss_hp_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.55))
+	vbox.add_child(_boss_hp_label)
+
+	_boss_hp_bar = ProgressBar.new()
+	_boss_hp_bar.min_value = 0.0
+	_boss_hp_bar.max_value = 3.0
+	_boss_hp_bar.value = 3.0
+	_boss_hp_bar.show_percentage = false
+	_boss_hp_bar.custom_minimum_size = Vector2(0, 9)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.05, 0.02, 0.03, 1.0)
+	bg.set_corner_radius_all(3)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(1.0, 0.32, 0.16, 1.0)
+	fill.set_corner_radius_all(3)
+	_boss_hp_bar.add_theme_stylebox_override("background", bg)
+	_boss_hp_bar.add_theme_stylebox_override("fill", fill)
+	vbox.add_child(_boss_hp_bar)
+
+
+func _on_bridge_entered(body: Node2D) -> void:
+	if _intro_triggered or not body.is_in_group("player"):
+		return
+	_intro_triggered = true
+	_approach_arrow.visible = false
+	_player.controls_locked = true
+	_player.reset_virtual_inputs()
+	if hud:
+		hud.set_gameplay_controls_allowed(false)
+		hud.set_objective("GETARAN HEBAT TERDETEKSI DI BAWAH JEMBATAN...")
+	call_deferred("_run_boss_emergence_sequence")
+
+
+func _run_boss_emergence_sequence() -> void:
+	# 1) IMMEDIATELY switch BGM to intense Boss Battle theme right when the boss appears!
+	AudioManager.play_bgm("boss_battle", 0.35)
+
+	# Seal arena flanks & rebuild Stage 1 with its real side gaps
+	_left_lockdown_wall = _add_solid(self, Vector2(6.0, 180.0), Vector2(12.0, 420.0))
+	_left_barrier_vis.visible = true
+	_right_barrier_vis.visible = true
+	_build_arena_stage(1, false)
+
+	# 2) DRAMATIC CAMERA ZOOM-IN RIGHT ON THE RISING TITAN BOSS!
+	# Lock camera strictly into Main Core Bridge arena when System Guardian awakens!
+	if camera:
+		camera.limit_left = 0
+		camera.tween_focus(Vector2(320.0, 148.0), Vector2(2.55, 2.55), 1.65)
+		camera.add_trauma(0.65)
+	AudioManager.play_sfx("alarm", 0.0)
+
+	if hud:
+		hud.set_objective("SYSTEM GUARDIAN BANGKIT DARI INTI REAKTOR!")
+	await _boss.call("emerge_from_abyss", 164.0)
+	if not is_inside_tree():
+		return
+
+	await get_tree().create_timer(0.35).timeout
+	if not is_inside_tree():
+		return
+
+	# 3) Expressive Pre-Battle Dialogue while camera holds dramatic framing
+	if dialogue_ui:
+		dialogue_ui.start_dialogue([
+			{
+				"speaker": "boss",
+				"mood": "angry",
+				"text": "PENYUSUP TERDETEKSI. PROTOKOL PENGAMANAN SYSTEM CORE DIAKTIFKAN.",
+			},
+			{
+				"speaker": "professor",
+				"mood": "shocked",
+				"text": "{player_name}, itu System Guardian! Jangan sampai jatuh ke jurang di bawah jembatan — hindari serangannya hingga terminal override terbuka!",
+			},
+			{
+				"speaker": "player",
+				"mood": "determined",
+				"text": "Baik, Profesor! Aku akan tetap berpijak dan menghancurkan ketiga lapisannya!",
+			},
+		])
+		await dialogue_ui.dialogue_finished
+	if not is_inside_tree():
+		return
+
+	# 4) Smooth Camera Zoom-Out back to full battle arena view!
+	if camera:
+		camera.tween_focus(Vector2(320.0, 180.0), Vector2(1.96, 1.96), 0.65)
+	_boss_panel.visible = true
+	_player.controls_locked = false
+	_battle_active = true
+	if hud:
+		hud.set_gameplay_controls_allowed(true)
+	_begin_phase(0)
+
+
+func _begin_phase(idx: int) -> void:
+	if idx >= QUESTIONS.size():
+		return
+	_phase_index = idx
+	_attacks_survived_in_phase = 0
+	_required_waves = HIDDEN_WAVES_PER_PHASE[idx] if idx < HIDDEN_WAVES_PER_PHASE.size() else 4
+	_console_ready = false
+	_console_node.visible = false
+	_objective_arrow.visible = false
+	_boss.call("set_overheated_visual", false)
+	_attack_cooldown = 0.85
+
+	var boss_titles: Array[String] = [
+		"SYSTEM GUARDIAN MK-I",
+		"OVERCLOCKED TITAN MK-II",
+		"CORRUPTED APEX LEVIATHAN MK-III",
+	]
+	_boss_hp_label.text = boss_titles[idx] if idx < boss_titles.size() else "SYSTEM GUARDIAN"
+	_boss_hp_bar.value = float(3 - idx)
+	if hud:
+		hud.set_objective("HINDARI SERANGAN & JANGAN JATUH KE JURANG!")
+
+
+func _process(delta: float) -> void:
+	_pulse_t += delta
+	if _approach_arrow and _approach_arrow.visible:
+		_approach_arrow.position.y = CENTER_FLOOR_Y - 62.0 + sin(_pulse_t * 6.5) * 4.5
+	if _objective_arrow and _objective_arrow.visible and _console_node.visible:
+		_objective_arrow.position = _console_node.position + Vector2(0.0, -78.0 + sin(_pulse_t * 7.0) * 5.0)
+
+	# Pre-boss reactor corridor animated hazards & lethal chasm check!
+	if not _intro_triggered and not _handling_fall:
+		for hp: Dictionary in _approach_hover_plats:
+			var p := hp["node"] as AnimatableBody2D
+			p.position.x = float(hp["origin_x"]) + sin(_pulse_t * float(hp["speed"])) * float(hp["range"])
+		for ac: Dictionary in _approach_crates:
+			var cn := ac["node"] as Node2D
+			cn.position.x = float(ac["origin_x"]) + sin(_pulse_t * float(ac["speed"])) * float(ac["range"])
+		for cd: Dictionary in _approach_conduits:
+			var t_cycle := fmod(_pulse_t + float(cd["phase"]), 2.2)
+			var hot := t_cycle < 0.85
+			var arcs := cd["arcs"] as CPUParticles2D
+			var col := cd["col"] as CollisionShape2D
+			arcs.emitting = hot
+			col.disabled = not hot
+		if is_instance_valid(_player) and _player.global_position.y > ABYSS_DEATH_Y:
+			_handle_preboss_respawn("TERJATUH KE REAKTOR! MENGULANG DARI CHECKPOINT KORIDOR...")
+			return
+
+	# Outdoor storm lightning atmosphere in Phase 2 & 3!
+	if _battle_active and _phase_index >= 1 and not GameState.reduce_flashing:
+		_storm_flash_timer -= delta
+		if _storm_flash_timer <= 0.0:
+			_storm_flash_timer = randf_range(3.5, 6.5)
+			_flash_screen(Color(0.85, 0.72, 1.0, 0.22), 0.28)
+
+	# LETHAL ABYSS CHECK: Falling off the platforms kills the player & restarts boss from Phase 1!
+	if _battle_active and not _transitioning and not _handling_fall and not GameState.active_quiz_open:
+		if is_instance_valid(_player) and _player.global_position.y > ABYSS_DEATH_Y:
+			_handle_abyss_fall()
+			return
+
+	if _battle_active and not _transitioning and not _handling_fall and not GameState.active_quiz_open and not GameState.active_dialogue_open:
+		if is_instance_valid(_boss) and not bool(_boss.get("is_defeated")) and not bool(_boss.get("is_attacking")):
+			_attack_cooldown -= delta
+			if _attack_cooldown <= 0.0:
+				_trigger_next_continuous_attack()
+
+
+func _handle_abyss_fall() -> void:
+	_handle_boss_death_restart("TERJATUH KE JURANG! MENGULANG BOS DARI FASE 1...")
+
+
+func _handle_boss_death_restart(reason_text: String) -> void:
+	if _handling_fall:
+		return
+	Engine.time_scale = 1.0
+	GameState.is_paused = false
+	get_tree().paused = false
+	_handling_fall = true
+	_death_queued = false
+	_battle_active = false
+	_console_ready = false
+	_console_node.visible = false
+	_objective_arrow.visible = false
+	_player.controls_locked = true
+	_player.reset_virtual_inputs()
+	_boss.call("clear_active_attacks")
+
+	AudioManager.play_sfx("capture", -0.05)
+	if camera:
+		camera.add_trauma(0.85)
+		camera.tween_focus(Vector2(320.0, 210.0), Vector2(2.15, 2.15), 0.35)
+	_flash_screen(Color(1.0, 0.12, 0.22, 0.65), 0.55)
+	if hud:
+		hud.set_gameplay_controls_allowed(false)
+		hud.set_objective(reason_text)
+
+	await get_tree().create_timer(0.65, true, false, true).timeout
+	if not is_inside_tree():
+		return
+
+	# Clean fade-to-black before restoring checkpoint!
+	if is_instance_valid(_death_fade_rect):
+		if _fade_tween and _fade_tween.is_valid():
+			_fade_tween.kill()
+		_fade_tween = create_tween()
+		_fade_tween.set_ignore_time_scale(true)
+		_fade_tween.tween_property(_death_fade_rect, "color:a", 1.0, 0.4)
+		await _fade_tween.finished
+		if not is_inside_tree():
+			return
+
+	# FULL RESTART FROM PHASE 1 (3 Fresh Lives + Arena 1 + Boss Form 1 + 3 Shields!)
+	GameState.reset_lives()
+	_boss.call("reset_to_stage_one")
+	_build_arena_stage(1, false)
+	_player.position = Vector2(320.0, CENTER_FLOOR_Y - 12.0)
+	_player.velocity = Vector2.ZERO
+	_player.invulnerable_time = 1.2
+	if camera:
+		camera.tween_focus(Vector2(320.0, 180.0), Vector2(1.96, 1.96), 0.45)
+
+	if is_instance_valid(_death_fade_rect):
+		if _fade_tween and _fade_tween.is_valid():
+			_fade_tween.kill()
+		_fade_tween = create_tween()
+		_fade_tween.set_ignore_time_scale(true)
+		_fade_tween.tween_property(_death_fade_rect, "color:a", 0.0, 0.4)
+		await _fade_tween.finished
+		if not is_inside_tree():
+			return
+
+	_handling_fall = false
+	_player.controls_locked = false
+	_battle_active = true
+	if hud:
+		hud.set_gameplay_controls_allowed(true)
+	_begin_phase(0)
+
+
+func _trigger_next_continuous_attack() -> void:
+	var base_paces: Array[float] = [1.45, 1.15, 0.9]
+	var pace: float = base_paces[_phase_index] if _phase_index < base_paces.size() else 0.95
+	if _console_ready:
+		pace += 0.6
+	_attack_cooldown = pace
+
+	var idx := _attack_index
+	_attack_index += 1
+	if _phase_index == 0:
+		match idx % 3:
+			0:
+				_boss.call("execute_ground_shockwave")
+			1:
+				_boss.call("execute_core_laser", _player.global_position.x)
+			2:
+				_boss.call("execute_energy_slam", _player.global_position.x)
+	elif _phase_index == 1:
+		match idx % 4:
+			0:
+				_boss.call("execute_crossfire_cannon_barrage")
+			1:
+				_boss.call("execute_core_laser", _player.global_position.x)
+			2:
+				_boss.call("execute_ground_shockwave")
+			3:
+				_boss.call("execute_energy_slam", _player.global_position.x)
+	else:
+		match idx % 4:
+			0:
+				_boss.call("execute_apex_storm_rain")
+			1:
+				_boss.call("execute_core_laser", _player.global_position.x)
+			2:
+				_boss.call("execute_crossfire_cannon_barrage")
+			3:
+				_boss.call("execute_ground_shockwave")
+
+
+func _on_boss_attack_finished() -> void:
+	if not _battle_active or _console_ready or _transitioning or _handling_fall or GameState.active_quiz_open:
+		return
+	_attacks_survived_in_phase += 1
+	if _attacks_survived_in_phase >= _required_waves:
+		_expose_override_console_far_from_player()
+
+
+func _expose_override_console_far_from_player() -> void:
+	if _active_console_spots.is_empty():
+		return
+	var best_pos: Vector2 = _active_console_spots[0]
+	var best_dist: float = -1.0
+	for pos: Vector2 in _active_console_spots:
+		var d := absf(pos.x - _player.global_position.x)
+		if d > best_dist:
+			best_dist = d
+			best_pos = pos
+
+	_console_node.position = best_pos
+	if is_instance_valid(_console_sprite) and _tex_term_error:
+		_console_sprite.texture = _tex_term_error
+	_console_node.visible = true
+	_console_ready = true
+	_objective_arrow.visible = true
+	_boss.call("set_overheated_visual", true)
+	AudioManager.play_sfx("power_up", 0.08)
+	if hud:
+		hud.set_objective("INTI BOS TERBUKA! LARI KE TERMINAL MERAH DI BAWAH PANAH!")
+
+
+func _on_console_entered(body: Node2D) -> void:
+	if not _battle_active or not _console_ready or _transitioning or _handling_fall:
+		return
+	if not body.is_in_group("player") or GameState.active_quiz_open:
+		return
+	_open_boss_quiz()
+
+
+func _open_boss_quiz() -> void:
+	_console_ready = false
+	_objective_arrow.visible = false
+	_boss.call("clear_active_attacks")
+	if hud:
+		hud.set_gameplay_controls_allowed(false)
+	if quiz_ui:
+		quiz_ui.open_quiz(QUESTIONS[_phase_index], QUIZ_TIMER_SECS, true)
+
+
+func _on_quiz_wrong(question_id: String, _selected: String) -> void:
+	if _phase_index >= QUESTIONS.size() or question_id != QUESTIONS[_phase_index]:
+		return
+	await get_tree().create_timer(0.65).timeout
+	if not is_inside_tree() or _transitioning or _handling_fall:
+		return
+	if hud:
+		hud.set_gameplay_controls_allowed(true)
+	_console_node.visible = false
+	_console_ready = false
+	_required_waves = 2
+	_attacks_survived_in_phase = 0
+	_boss.call("set_overheated_visual", false)
+	_attack_cooldown = 0.25
+	if hud:
+		hud.set_objective("JAWABAN SALAH! HINDARI SERANGAN BALASAN BOS!")
+
+
+func _on_quiz_timeout(question_id: String) -> void:
+	if _phase_index >= QUESTIONS.size() or question_id != QUESTIONS[_phase_index]:
+		return
+	if hud:
+		hud.set_gameplay_controls_allowed(true)
+	_console_node.visible = false
+	_console_ready = false
+	_required_waves = 2
+	_attacks_survived_in_phase = 0
+	_boss.call("set_overheated_visual", false)
+	_attack_cooldown = 0.25
+
+
+func _on_quiz_correct(question_id: String, _consequence: String) -> void:
+	if _phase_index >= QUESTIONS.size() or question_id != QUESTIONS[_phase_index]:
+		return
+	_battle_active = false
+	_player.controls_locked = true
+	_player.reset_virtual_inputs()
+	if hud:
+		hud.set_gameplay_controls_allowed(false)
+
+	# Turn terminal BLUE (prop_terminal) on correct answer & fire cyan counter-beam into Titan's chest core!
+	if is_instance_valid(_console_sprite) and _tex_term_fixed:
+		_console_sprite.texture = _tex_term_fixed
+	_counter_beam.clear_points()
+	_counter_beam.add_point(_console_node.position + Vector2(0.0, -40.0))
+	_counter_beam.add_point(_boss.position + Vector2(0.0, -2.0))
+	_counter_beam.default_color = Color(0.15, 1.0, 0.88, 0.95)
+	var b_tw := create_tween()
+	b_tw.tween_property(_counter_beam, "default_color:a", 0.0, 0.55)
+	await get_tree().create_timer(0.28).timeout
+	if not is_inside_tree():
+		return
+
+	_console_node.visible = false
+	await _boss.call("break_defense_layer")
+	if not is_inside_tree():
+		return
+
+	var rem: int = int(_boss.get("shields_remaining"))
+	_boss_hp_bar.value = float(rem)
+
+	if rem <= 0:
+		_defeat_boss()
+		return
+
+	# CINEMATIC BOSS EVOLUTION + ARENA TRANSFORMATION (Indoor -> Outdoor Storm -> Shattered Sky-Void!)
+	var next_phase := _phase_index + 1
+	var next_stage := next_phase + 1
+	await _run_evolution_transition(next_stage)
+	if not is_inside_tree():
+		return
+
+	_player.controls_locked = false
+	_battle_active = true
+	if hud:
+		hud.set_gameplay_controls_allowed(true)
+	_begin_phase(next_phase)
+
+
+func _run_evolution_transition(next_stage: int) -> void:
+	if hud:
+		if next_stage == 2:
+			hud.set_objective("PERINGATAN! SYSTEM GUARDIAN BEREVOLUSI KE FASE 2!")
+		else:
+			hud.set_objective("BAHAYA MAKSIMAL! EVOLUSI FINAL APEX LEVIATHAN!")
+
+	# Dramatic Zoom-In on the mutating Boss!
+	if camera:
+		var z := 2.48 if next_stage == 2 else 2.58
+		camera.tween_focus(Vector2(320.0, 146.0), Vector2(z, z), 0.65)
+	_flash_screen(Color(1.0, 0.25, 0.18, 0.45), 0.5)
+
+	await _boss.call("evolve_to_stage", next_stage)
+	if not is_inside_tree():
+		return
+
+	# Transform arena environment & platforms, and place player safely on a solid deck!
+	_build_arena_stage(next_stage, false)
+	if next_stage == 2:
+		_player.position = Vector2(242.0, 286.0)
+	else:
+		_player.position = Vector2(320.0, 296.0)
+	_player.velocity = Vector2.ZERO
+	_flash_screen(Color(1.0, 0.85, 0.92, 0.42), 0.55)
+
+	if dialogue_ui:
+		if next_stage == 2:
+			dialogue_ui.start_dialogue([
+				{
+					"speaker": "boss",
+					"mood": "angry",
+					"text": "BATAS DAYA TERLAMPAUI. ATAP REAKTOR DIHANCURKAN — MODE OVERCLOCKED AKTIF!",
+				},
+				{
+					"speaker": "professor",
+					"mood": "shocked",
+					"text": "Astaga, {player_name}! Jembatannya terbelah di tengah badai luar kota! Hati-hati melompati celah jurang saat menghindari serangannya!",
+				},
+			])
+		else:
+			dialogue_ui.start_dialogue([
+				{
+					"speaker": "boss",
+					"mood": "angry",
+					"text": "PROTOCOL APEX LEVIATHAN! SELURUH STRUKTUR AKAN RUNTUH BERSAMAMU!",
+				},
+				{
+					"speaker": "player",
+					"mood": "determined",
+					"text": "Satu lapisan lagi! Aku tidak akan jatuh sekarang!",
+				},
+			])
+		await dialogue_ui.dialogue_finished
+	if not is_inside_tree():
+		return
+
+	# Smooth Zoom-Out to wide aerial view so all floating platforms & gaps are crystal clear!
+	if camera:
+		camera.tween_focus(Vector2(320.0, 180.0), Vector2(1.92, 1.92), 0.7)
+	await get_tree().create_timer(0.4).timeout
+
+
+func _on_player_hit_by_boss(_attack_name: String) -> void:
+	if _handling_fall or _death_queued or _transitioning or _player.invulnerable_time > 0.0:
+		return
+	AudioManager.play_sfx("capture", 0.08)
+	if camera:
+		camera.add_trauma(0.55)
+	var kb_dir := -1.0 if _player.global_position.x < 320.0 else 1.0
+	_player.play_hurt(Vector2(kb_dir * 52.0, -125.0), 0.4)
+	if GameState.lose_life(1):
+		_death_queued = true
+		call_deferred("_handle_boss_death_restart", "NYAWA HABIS! MENGULANG PERTARUNGAN BOS DARI FASE 1...")
+
+
+func _defeat_boss() -> void:
+	if _transitioning or not is_inside_tree():
+		return
+	if int(_boss.get("shields_remaining")) > 0:
+		return
+	_transitioning = true
+	_battle_active = false
+	_console_ready = false
+	_console_node.visible = false
+	_objective_arrow.visible = false
+	_left_barrier_vis.visible = false
+	_right_barrier_vis.visible = false
+	_player.controls_locked = true
+	_player.reset_virtual_inputs()
+	if is_instance_valid(_boss):
+		_boss.call("clear_active_attacks")
+		_boss.set("is_defeated", true)
+	GameState.mark_area_completed("system_core")
+	if hud:
+		hud.set_gameplay_controls_allowed(false)
+		hud.set_objective("SYSTEM GUARDIAN MELEDAK & TUMBANG!")
+	AudioManager.play_sfx("power_up", 0.0)
+	if camera:
+		camera.tween_focus(Vector2(320.0, 152.0), Vector2(2.24, 2.24), 0.7)
+
+	# 1) KEEP chain explosion fireworks ("duar duar duar!"), then Guardian collapses in place (stays in arena)!
+	if is_instance_valid(_boss):
+		await _boss.call("play_chain_explosion_destruction")
+	if not is_inside_tree():
+		return
+
+	# 2) Right in the SAME arena: Smooth Cyan Hologram of Professor Aria appears beside Hero -> Victory dialogue!
+	if camera:
+		camera.tween_focus(Vector2(300.0, 185.0), Vector2(2.1, 2.1), 0.65)
+	await get_tree().create_timer(0.7).timeout
+	if not is_inside_tree():
+		return
+
+	if dialogue_ui:
+		dialogue_ui.start_dialogue([
+			{
+				"speaker": "professor",
+				"mood": "happy",
+				"text": "Luar biasa, {player_name}! System Guardian telah dilumpuhkan dan inti reaktor kembali stabil!",
+			},
+			{
+				"speaker": "player",
+				"mood": "happy",
+				"text": "Akhirnya berhasil, Profesor! Energi pemulihannya mulai menyebar ke seluruh Kota EISD!",
+			},
+		])
+		await dialogue_ui.dialogue_finished
+	if not is_inside_tree():
+		return
+
+	area_completed.emit()
+
+
+func _spawn_arena_hologram_aria() -> PanelContainer:
+	var holo := PanelContainer.new()
+	holo.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	holo.offset_left = 72
+	holo.offset_right = 276
+	holo.offset_top = -105.0
+	holo.offset_bottom = 135.0
+	holo.modulate.a = 0.0
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.11, 0.18, 0.84)
+	sb.border_color = Color(0.0, 0.96, 0.86, 0.95)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(12)
+	sb.set_content_margin_all(12)
+	holo.add_theme_stylebox_override("panel", sb)
+	_boss_bar_layer.add_child(holo)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	holo.add_child(v)
+
+	var tag := Label.new()
+	tag.text = "HOLOGRAM · PROFESOR ARIA"
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.add_theme_font_size_override("font_size", 11)
+	tag.add_theme_color_override("font_color", Color(0.0, 0.98, 0.88))
+	v.add_child(tag)
+
+	var pic := TextureRect.new()
+	var prof_happy := "res://assets/portraits/portrait_professor_happy.png"
+	if not ResourceLoader.exists(prof_happy):
+		prof_happy = "res://assets/portraits/portrait_professor.png"
+	pic.texture = load(prof_happy) as Texture2D
+	pic.custom_minimum_size = Vector2(168, 168)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.modulate = Color(0.78, 1.0, 0.98, 0.96)
+	v.add_child(pic)
+	return holo
+
+
+func _build_preboss_corridor_obstacles() -> void:
+	# Reactor Server Racks framing the pre-boss corridor
+	var rack_tex := load("res://assets/sprites/server_rack_tall.png") as Texture2D
+	if rack_tex:
+		for rx: float in [-990.0, -595.0, -440.0, -140.0]:
+			var rsp := Sprite2D.new()
+			rsp.texture = rack_tex
+			rsp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			rsp.position = Vector2(rx, SIDE_FLOOR_Y - 96.0)
+			rsp.z_index = -9
+			_approach_platform_root.add_child(rsp)
+
+	# 2 Timed Laser Hazard Gates
+	for lx: float in [-905.0, -405.0]:
+		var laser := Node2D.new()
+		laser.set_script(LASER_SCENE)
+		laser.position = Vector2(lx, SIDE_FLOOR_Y)
+		laser.set("laser_type", 1)
+		laser.set("beam_length", 82.0)
+		laser.set("warning_duration", 0.95)
+		laser.set("active_duration", 1.15)
+		laser.set("recovery_duration", 1.35)
+		laser.set("phase_offset", 0.0 if lx < -700.0 else 0.9)
+		laser.z_index = 4
+		_approach_platform_root.add_child(laser)
+		laser.connect("player_hit", func(_l: Node2D) -> void: _on_approach_hazard_hit())
+
+	# Electrified Conduit on Deck 2
+	var cond_tex := load("res://assets/sprites/prop_conduit.png") as Texture2D
+	var cond_holder := Node2D.new()
+	cond_holder.position = Vector2(-545.0, SIDE_FLOOR_Y)
+	_approach_platform_root.add_child(cond_holder)
+	if cond_tex:
+		var csp := Sprite2D.new()
+		csp.texture = cond_tex
+		csp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		csp.position = Vector2(0.0, -14.0)
+		cond_holder.add_child(csp)
+	var arcs := CPUParticles2D.new()
+	arcs.position = Vector2(0.0, -16.0)
+	arcs.amount = 18
+	arcs.lifetime = 0.35
+	arcs.direction = Vector2(0, -1)
+	arcs.spread = 45.0
+	arcs.gravity = Vector2(0, 120)
+	arcs.initial_velocity_min = 45.0
+	arcs.initial_velocity_max = 110.0
+	arcs.color = Color(0.25, 0.96, 1.0, 0.95)
+	cond_holder.add_child(arcs)
+	var carea := Area2D.new()
+	carea.collision_layer = 4
+	carea.collision_mask = 1
+	var ccol := CollisionShape2D.new()
+	var csh := RectangleShape2D.new()
+	csh.size = Vector2(36.0, 26.0)
+	ccol.shape = csh
+	ccol.position = Vector2(0.0, -13.0)
+	carea.add_child(ccol)
+	cond_holder.add_child(carea)
+	carea.body_entered.connect(func(b: Node2D) -> void:
+		if b.is_in_group("player"):
+			_on_approach_hazard_hit()
+	)
+	_approach_conduits.append({"arcs": arcs, "col": ccol, "phase": 0.4})
+
+	# Patrolling Security Cargo Crate on Deck 2
+	var crate_tex := load("res://assets/sprites/prop_cargo_crate.png") as Texture2D
+	var crate_holder := Node2D.new()
+	crate_holder.position = Vector2(-470.0, SIDE_FLOOR_Y)
+	_approach_platform_root.add_child(crate_holder)
+	if crate_tex:
+		var crsp := Sprite2D.new()
+		crsp.texture = crate_tex
+		crsp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		crsp.position = Vector2(0.0, -18.0)
+		crate_holder.add_child(crsp)
+	var crarea := Area2D.new()
+	crarea.collision_layer = 4
+	crarea.collision_mask = 1
+	var crcol := CollisionShape2D.new()
+	var crsh := RectangleShape2D.new()
+	crsh.size = Vector2(34.0, 30.0)
+	crcol.shape = crsh
+	crcol.position = Vector2(0.0, -15.0)
+	crarea.add_child(crcol)
+	crate_holder.add_child(crarea)
+	crarea.body_entered.connect(func(b: Node2D) -> void:
+		if b.is_in_group("player"):
+			_on_approach_hazard_hit()
+	)
+	_approach_crates.append({"node": crate_holder, "origin_x": -470.0, "range": 28.0, "speed": 1.8})
+
+	# Pre-Boss Staging Checkpoint Sensor (x = -175)
+	_preboss_beacon = ColorRect.new()
+	_preboss_beacon.position = Vector2(-178.0, SIDE_FLOOR_Y - 36.0)
+	_preboss_beacon.size = Vector2(6.0, 36.0)
+	_preboss_beacon.color = Color(1.0, 0.35, 0.25, 0.85)
+	_approach_platform_root.add_child(_preboss_beacon)
+
+	var cp_area := Area2D.new()
+	cp_area.collision_layer = 8
+	cp_area.collision_mask = 1
+	var cp_col := CollisionShape2D.new()
+	var cp_sh := RectangleShape2D.new()
+	cp_sh.size = Vector2(40.0, 80.0)
+	cp_col.shape = cp_sh
+	cp_col.position = Vector2(-175.0, SIDE_FLOOR_Y - 40.0)
+	cp_area.add_child(cp_col)
+	_approach_platform_root.add_child(cp_area)
+	cp_area.body_entered.connect(func(b: Node2D) -> void:
+		if not _preboss_checkpoint_reached and b.is_in_group("player"):
+			_preboss_checkpoint_reached = true
+			if is_instance_valid(_preboss_beacon):
+				_preboss_beacon.color = Color(0.0, 0.96, 0.82, 0.95)
+			AudioManager.play_sfx("power_up", 0.1)
+			if hud:
+				hud.set_objective("CHECKPOINT AKTIF! LANGKAH KE JEMBATAN INTI DI KANAN!")
+	)
+
+
+func _spawn_approach_hover_platform(center_pos: Vector2, width: float, move_range: float, speed: float) -> void:
+	var plat := AnimatableBody2D.new()
+	plat.collision_layer = 2
+	plat.sync_to_physics = true
+	plat.position = center_pos
+	plat.z_index = 1
+	_approach_platform_root.add_child(plat)
+	var tex := _tex_hover_plat if _tex_hover_plat else (load("res://assets/sprites/bridge_hover_platform.png") as Texture2D)
+	if tex:
+		var sp := Sprite2D.new()
+		sp.texture = tex
+		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sp.scale = Vector2(width / 96.0, 1.0)
+		sp.position = Vector2(0.0, 4.0)
+		plat.add_child(sp)
+	var col := CollisionShape2D.new()
+	var sh := RectangleShape2D.new()
+	sh.size = Vector2(width, 14.0)
+	col.shape = sh
+	plat.add_child(col)
+	_approach_hover_plats.append({"node": plat, "origin_x": center_pos.x, "range": move_range, "speed": speed})
+
+
+func _on_approach_hazard_hit() -> void:
+	if _intro_triggered or _handling_fall or _death_queued or _player.invulnerable_time > 0.0:
+		return
+	AudioManager.play_sfx("capture", 0.06)
+	if camera:
+		camera.add_trauma(0.45)
+	_player.play_hurt(Vector2(-65.0, -125.0), 0.4)
+	if GameState.lose_life(1):
+		_death_queued = true
+		call_deferred("_handle_preboss_respawn", "NYAWA HABIS! MENGULANG DARI CHECKPOINT KORIDOR...")
+
+
+func _handle_preboss_respawn(msg: String) -> void:
+	if _handling_fall or _intro_triggered:
+		return
+	Engine.time_scale = 1.0
+	_handling_fall = true
+	_death_queued = false
+	_player.controls_locked = true
+	_player.reset_virtual_inputs()
+	AudioManager.play_sfx("capture", -0.05)
+	if hud:
+		hud.set_gameplay_controls_allowed(false)
+		hud.set_objective(msg)
+	if is_instance_valid(_death_fade_rect):
+		if _fade_tween and _fade_tween.is_valid():
+			_fade_tween.kill()
+		_fade_tween = create_tween()
+		_fade_tween.set_ignore_time_scale(true)
+		_fade_tween.tween_property(_death_fade_rect, "color:a", 1.0, 0.36)
+		await _fade_tween.finished
+		if not is_inside_tree():
+			return
+	GameState.reset_lives()
+	var resp_x := -175.0 if _preboss_checkpoint_reached else -1040.0
+	_player.position = Vector2(resp_x, SIDE_FLOOR_Y - 12.0)
+	_player.velocity = Vector2.ZERO
+	_player.invulnerable_time = 1.0
+	if is_instance_valid(_death_fade_rect):
+		if _fade_tween and _fade_tween.is_valid():
+			_fade_tween.kill()
+		_fade_tween = create_tween()
+		_fade_tween.set_ignore_time_scale(true)
+		_fade_tween.tween_property(_death_fade_rect, "color:a", 0.0, 0.36)
+		await _fade_tween.finished
+		if not is_inside_tree():
+			return
+	_handling_fall = false
+	_player.controls_locked = false
+	if hud:
+		hud.set_gameplay_controls_allowed(true)
+
+
+func _flash_screen(col: Color, duration: float = 0.4) -> void:
+	if not _flash_rect or GameState.reduce_flashing:
+		return
+	if _flash_tween and _flash_tween.is_valid():
+		_flash_tween.kill()
+	_flash_rect.color = col
+	_flash_tween = create_tween()
+	_flash_tween.set_ignore_time_scale(true)
+	_flash_tween.tween_property(_flash_rect, "color:a", 0.0, duration)

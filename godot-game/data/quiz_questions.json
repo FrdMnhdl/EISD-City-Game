@@ -1,0 +1,270 @@
+{
+  "version": "1.0.0",
+  "language": "id",
+  "total_questions": 9,
+  "max_score": 900,
+  "min_score": 0,
+  "questions": [
+    {
+      "id": "neon_q01",
+      "order": 1,
+      "area": "neon_district",
+      "area_label": "Neon District",
+      "question": "Apa maksud judul acara \"Code in Context\"?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Semua kode harus ditulis oleh AI"
+        },
+        {
+          "id": "B",
+          "text": "Kode yang sama bisa jalan atau error, tergantung konteksnya, misalnya isi database"
+        },
+        {
+          "id": "C",
+          "text": "Setiap baris kode wajib diberi komentar"
+        },
+        {
+          "id": "D",
+          "text": "Kode cuma boleh dijalankan di satu laptop"
+        }
+      ],
+      "correct_option": "B",
+      "score_correct": 100,
+      "score_wrong": -50,
+      "consequence_key": "restore_security_gate_1"
+    },
+    {
+      "id": "neon_q02",
+      "order": 2,
+      "area": "neon_district",
+      "area_label": "Neon District",
+      "question": "Dalam pola MVC, bagian mana yang menampilkan halaman ke user?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Model"
+        },
+        {
+          "id": "B",
+          "text": "Controller"
+        },
+        {
+          "id": "C",
+          "text": "Route"
+        },
+        {
+          "id": "D",
+          "text": "View"
+        }
+      ],
+      "correct_option": "D",
+      "score_correct": 100,
+      "score_wrong": -50,
+      "consequence_key": "activate_city_display_network"
+    },
+    {
+      "id": "neon_q03",
+      "order": 3,
+      "area": "neon_district",
+      "area_label": "Neon District",
+      "question": "Aplikasi Laravel error. Di mana kita bisa membaca pesan error lengkapnya?",
+      "options": [
+        {
+          "id": "A",
+          "text": "File laravel.log di folder storage/logs"
+        },
+        {
+          "id": "B",
+          "text": "File routes/web.php"
+        },
+        {
+          "id": "C",
+          "text": "Folder public"
+        },
+        {
+          "id": "D",
+          "text": "Folder resources/views"
+        }
+      ],
+      "correct_option": "A",
+      "score_correct": 100,
+      "score_wrong": -50,
+      "consequence_key": "unlock_underground_access"
+    },
+    {
+      "id": "under_q04",
+      "order": 4,
+      "area": "data_underground",
+      "area_label": "Data Underground",
+      "question": "MCP (Model Context Protocol) itu apa?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Bahasa pemrograman baru untuk AI"
+        },
+        {
+          "id": "B",
+          "text": "Aturan standar supaya asisten AI bisa memakai alat dari luar, seperti membaca log dan database"
+        },
+        {
+          "id": "C",
+          "text": "Nama database bawaan Laravel"
+        },
+        {
+          "id": "D",
+          "text": "Aplikasi untuk membuat tampilan web"
+        }
+      ],
+      "correct_option": "B",
+      "score_correct": 100,
+      "score_wrong": -50,
+      "consequence_key": "activate_diagnostic_connection"
+    },
+    {
+      "id": "under_q05",
+      "order": 5,
+      "area": "data_underground",
+      "area_label": "Data Underground",
+      "question": "Kenapa AI sebaiknya dijalankan dengan mode read-only (baca saja) saat membantu debugging?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Supaya AI menjawab lebih cepat"
+        },
+        {
+          "id": "B",
+          "text": "Supaya AI nggak perlu internet"
+        },
+        {
+          "id": "C",
+          "text": "Supaya AI bisa membaca bukti tanpa mengubah file proyek"
+        },
+        {
+          "id": "D",
+          "text": "Supaya AI bisa menghapus file yang error"
+        }
+      ],
+      "correct_option": "C",
+      "score_correct": 100,
+      "score_wrong": -50,
+      "consequence_key": "stabilize_server_elevator"
+    },
+    {
+      "id": "under_q06",
+      "order": 6,
+      "area": "data_underground",
+      "area_label": "Data Underground",
+      "question": "AI nggak tahu isi database di laptop kamu. Supaya jawabannya cocok dengan proyekmu, apa yang perlu dilakukan?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Kasih AI konteks dari proyek, misalnya log dan struktur tabel"
+        },
+        {
+          "id": "B",
+          "text": "Tanya pertanyaan yang sama berkali-kali"
+        },
+        {
+          "id": "C",
+          "text": "Pakai kalimat yang lebih panjang"
+        },
+        {
+          "id": "D",
+          "text": "Nggak perlu apa-apa, AI pasti sudah tahu"
+        }
+      ],
+      "correct_option": "A",
+      "score_correct": 100,
+      "score_wrong": -50,
+      "consequence_key": "restore_power_routing"
+    },
+    {
+      "id": "core_q07",
+      "order": 7,
+      "area": "system_core",
+      "area_label": "System Core",
+      "question": "AI memberi jawaban yang terdengar yakin, tapi ternyata nama kolomnya cuma tebakan. Ini disebut apa?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Bug"
+        },
+        {
+          "id": "B",
+          "text": "Validasi"
+        },
+        {
+          "id": "C",
+          "text": "Migration"
+        },
+        {
+          "id": "D",
+          "text": "Halusinasi"
+        }
+      ],
+      "correct_option": "D",
+      "score_correct": 100,
+      "score_wrong": -50,
+      "consequence_key": "break_boss_shield_1"
+    },
+    {
+      "id": "core_q08",
+      "order": 8,
+      "area": "system_core",
+      "area_label": "System Core",
+      "question": "Hasil php artisan migrate:status menunjukkan sebuah migration berstatus Pending. Artinya apa?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Migration itu sudah dijalankan"
+        },
+        {
+          "id": "B",
+          "text": "Migration itu belum dijalankan di database yang sedang dipakai"
+        },
+        {
+          "id": "C",
+          "text": "Migration itu rusak dan harus dihapus"
+        },
+        {
+          "id": "D",
+          "text": "Database sedang mati"
+        }
+      ],
+      "correct_option": "B",
+      "score_correct": 100,
+      "score_wrong": -50,
+      "consequence_key": "break_boss_shield_2"
+    },
+    {
+      "id": "core_q09",
+      "order": 9,
+      "area": "system_core",
+      "area_label": "System Core",
+      "question": "Kamu sudah menjalankan saran dari AI dan layar menampilkan pesan \"berhasil\". Cara paling tepat memastikan datanya benar-benar tersimpan?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Percaya saja pada pesan di layar"
+        },
+        {
+          "id": "B",
+          "text": "Tanya AI apakah sudah berhasil"
+        },
+        {
+          "id": "C",
+          "text": "Cek langsung isi tabelnya di database"
+        },
+        {
+          "id": "D",
+          "text": "Restart laptop"
+        }
+      ],
+      "correct_option": "C",
+      "score_correct": 100,
+      "score_wrong": -50,
+      "consequence_key": "defeat_system_guardian"
+    }
+  ]
+}

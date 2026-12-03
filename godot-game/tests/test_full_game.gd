@@ -1,0 +1,208 @@
+extends SceneTree
+
+var passed: int = 0
+var failed: int = 0
+
+
+func _initialize() -> void:
+	await run_all()
+	print("FULL GAME ACCEPTANCE TEST RESULTS: %d passed, %d failed" % [passed, failed])
+	quit(1 if failed > 0 else 0)
+
+
+func assert_eq(actual: Variant, expected: Variant, label: String) -> void:
+	if actual == expected:
+		passed += 1
+	else:
+		failed += 1
+		push_error("FAIL [%s]: expected %s, got %s" % [label, str(expected), str(actual)])
+
+
+func assert_true(cond: bool, label: String) -> void:
+	assert_eq(cond, true, label)
+
+
+func run_all() -> void:
+	await process_frame
+	var qm: Node = root.get_node("QuizManager")
+	var sm: Node = root.get_node("ScoreManager")
+	var gs: Node = root.get_node("GameState")
+	var am: Node = root.get_node("AudioManager")
+
+	test_all_nine_official_questions(qm)
+	test_full_scoring_and_first_try_tiebreak(qm, sm, gs)
+	await test_laser_hazard_states_and_collision()
+	await test_boss_defense_layers()
+	await test_boss_death_restart_and_time_scale(gs)
+	test_audio_single_bgm_rule(am)
+
+
+func test_all_nine_official_questions(qm: Node) -> void:
+	assert_eq(qm.call("get_total_questions"), 9, "total_questions_9")
+	var answer_key := [
+		["neon_q01", "B"],
+		["neon_q02", "D"],
+		["neon_q03", "A"],
+		["under_q04", "B"],
+		["under_q05", "C"],
+		["under_q06", "A"],
+		["core_q07", "D"],
+		["core_q08", "B"],
+		["core_q09", "C"],
+	]
+	for pair in answer_key:
+		var qid: String = str(pair[0])
+		var expected_opt: String = str(pair[1])
+		var pub: Dictionary = qm.call("get_question_public", qid)
+		assert_true(not pub.is_empty(), "public_loaded_" + qid)
+		assert_true(not pub.has("correct_option"), "public_hides_key_" + qid)
+		# Verify wrong option fails and correct option passes
+		var wrong_opt := "A" if expected_opt != "A" else "D"
+		var w_res: Dictionary = qm.call("validate_answer", qid, wrong_opt)
+		assert_eq(bool(w_res["is_correct"]), false, "wrong_option_" + qid)
+		assert_eq(str(w_res["feedback_text"]), "Jawaban salah! -50 poin.", "wrong_text_" + qid)
+		var c_res: Dictionary = qm.call("validate_answer", qid, expected_opt)
+		assert_eq(bool(c_res["is_correct"]), true, "correct_option_" + qid)
+		assert_eq(str(c_res["feedback_text"]), "Jawaban benar! +100 poin.", "correct_text_" + qid)
+
+
+func test_full_scoring_and_first_try_tiebreak(qm: Node, sm: Node, gs: Node) -> void:
+	gs.call("start_new_session", "Budi Santoso", "eisd-test-session-01")
+	assert_eq(gs.get("player_name"), "Budi Santoso", "session_name_applied")
+
+	# Perfect 9/9 run -> 900 score, 9 correct, 0 wrong, 9 first_try_correct
+	var keys := [
+		["neon_q01", "B"], ["neon_q02", "D"], ["neon_q03", "A"],
+		["under_q04", "B"], ["under_q05", "C"], ["under_q06", "A"],
+		["core_q07", "D"], ["core_q08", "B"], ["core_q09", "C"],
+	]
+	for pair in keys:
+		qm.call("validate_answer", str(pair[0]), str(pair[1]))
+	assert_eq(sm.get("total_score"), 900, "perfect_score_900")
+	assert_eq(sm.get("correct_answers"), 9, "perfect_correct_9")
+	assert_eq(sm.get("wrong_answers"), 0, "perfect_wrong_0")
+	assert_eq(sm.get("first_try_correct"), 9, "perfect_first_try_9")
+
+	# Re-answering solved question is idempotent (no score overflow above 900)
+	sm.call("record_correct", "neon_q01", 100)
+	assert_eq(sm.get("total_score"), 900, "score_capped_900_idempotent")
+
+	gs.call("mark_area_completed", "neon_district")
+	gs.call("mark_area_completed", "data_underground")
+	gs.call("mark_area_completed", "system_core")
+	var payload: Dictionary = sm.call("build_result_payload", "completed")
+	assert_eq(str(payload["player_name"]), "Budi Santoso", "payload_player_name")
+	assert_eq(int(payload["total_score"]), 900, "payload_total_score")
+	assert_eq(int(payload["total_questions"]), 9, "payload_total_questions")
+	assert_eq((payload["completed_areas"] as Array).size(), 3, "payload_3_areas")
+	sm.call("reset")
+
+	# Verify Kahoot/Quizizz speed scoring (100 fast -> 50 slow, wrong still -50)
+	assert_eq(int(sm.call("compute_speed_points", 1.0)), 100, "speed_score_full")
+	assert_eq(int(sm.call("compute_speed_points", 0.5)), 75, "speed_score_half")
+	assert_eq(int(sm.call("compute_speed_points", 0.0)), 50, "speed_score_min")
+	gs.call("start_new_session", "SpeedTester", "eisd-test-speed-01")
+	var mid_res: Dictionary = qm.call("validate_answer", "neon_q01", "B", 0.5)
+	assert_eq(int(mid_res["score_delta"]), 75, "validate_half_time_75")
+	var bad_res: Dictionary = qm.call("validate_answer", "neon_q02", "A", 1.0)
+	assert_eq(int(bad_res["score_delta"]), -50, "validate_wrong_penalty_50")
+	assert_eq(int(sm.get("total_score")), 25, "speed_net_score_25")
+	sm.call("reset")
+
+
+func test_laser_hazard_states_and_collision() -> void:
+	var laser_script: Script = load("res://scripts/hazards/laser_hazard.gd")
+	var laser := Node2D.new()
+	laser.set_script(laser_script)
+	laser.position = Vector2(100.0, 200.0)
+	laser.set("beam_length", 64.0)
+	laser.set("recovery_duration", 0.05)
+	laser.set("warning_duration", 0.05)
+	laser.set("active_duration", 0.5)
+	root.add_child(laser)
+	await process_frame
+
+	# Pause for quiz must disable hazard
+	laser.call("set_paused_for_quiz", true)
+	assert_eq(bool(laser.get("paused_for_quiz")), true, "laser_pauses_during_quiz")
+	laser.call("set_paused_for_quiz", false)
+
+	# Disable permanently on Q4 solve
+	laser.call("set_disabled", true)
+	assert_eq(bool(laser.get("disabled")), true, "laser_disabled_on_q4")
+
+	laser.free()
+	await process_frame
+
+
+func test_boss_defense_layers() -> void:
+	var boss_script: Script = load("res://scripts/boss/system_guardian_boss.gd")
+	var boss := Node2D.new()
+	boss.set_script(boss_script)
+	boss.position = Vector2(520.0, 310.0)
+	root.add_child(boss)
+	await process_frame
+
+	assert_eq(int(boss.get("shields_remaining")), 3, "boss_starts_with_3_shields")
+	assert_eq(bool(boss.get("is_defeated")), false, "boss_not_defeated_initially")
+
+	await boss.call("break_defense_layer")
+	assert_eq(int(boss.get("shields_remaining")), 2, "boss_layer_1_broken")
+	await boss.call("break_defense_layer")
+	assert_eq(int(boss.get("shields_remaining")), 1, "boss_layer_2_broken")
+	await boss.call("break_defense_layer")
+	assert_eq(int(boss.get("shields_remaining")), 0, "boss_layer_3_broken")
+	assert_eq(bool(boss.get("is_defeated")), true, "boss_defeated_after_q9")
+
+	boss.free()
+	await process_frame
+
+
+func test_boss_death_restart_and_time_scale(gs: Node) -> void:
+	gs.call("start_new_session", "Tester", "eisd-test-death-01")
+	var cam := Camera2D.new()
+	cam.set_script(load("res://scripts/core/camera_rig.gd"))
+	var hud := CanvasLayer.new()
+	hud.set_script(load("res://scripts/ui/hud_controller.gd"))
+	var core := Node2D.new()
+	core.set_script(load("res://scripts/levels/system_core_level.gd"))
+	core.call("setup", cam, hud, null, null)
+	root.add_child(cam)
+	root.add_child(hud)
+	root.add_child(core)
+	await process_frame
+
+	# Ensure hit-stop never stalls Engine.time_scale
+	cam.call("trigger_hit_stop", 0.08, 0.08)
+	assert_eq(Engine.time_scale, 1.0, "time_scale_remains_1_on_hit_stop")
+
+	# Simulate Stage 2 boss battle death at 1 HP via _on_player_hit_by_boss
+	core.set("_intro_triggered", true)
+	core.set("_battle_active", true)
+	core.set("_phase_index", 1)
+	var boss: Node = core.get("_boss")
+	boss.call("evolve_to_stage", 2)
+	gs.set("lives", 1)
+	core.call("_on_player_hit_by_boss", "Crossfire Cannon")
+
+	# Wait for deferred _handle_boss_death_restart + 0.65s + 0.4s + 0.4s fade cycle
+	await create_timer(1.85, true, false, true).timeout
+	assert_eq(int(gs.get("lives")), 3, "boss_death_restart_restores_3_lives")
+	assert_eq(bool(core.get("_handling_fall")), false, "boss_death_restart_clears_handling_fall")
+	assert_eq(bool(core.get("_battle_active")), true, "boss_death_restart_resumes_battle")
+	assert_eq(int(core.get("_phase_index")), 0, "boss_death_restart_resets_to_phase_1")
+	assert_eq(int(boss.get("evolution_stage")), 1, "boss_death_restart_resets_boss_stage_1")
+	assert_eq(Engine.time_scale, 1.0, "boss_death_restart_keeps_time_scale_1")
+
+	core.queue_free()
+	hud.queue_free()
+	cam.queue_free()
+	await process_frame
+
+
+func test_audio_single_bgm_rule(am: Node) -> void:
+	for track_id: String in ["main_menu", "neon_chase", "data_underground", "leviathan_boss", "system_core", "boss_battle", "ending"]:
+		am.call("play_bgm", track_id, 0.0)
+		assert_true(int(am.call("get_active_bgm_count")) <= 1, "single_bgm_active_" + track_id)
+	am.call("stop_bgm", 0.0)
+	assert_eq(int(am.call("get_active_bgm_count")), 0, "bgm_stopped_cleanly")

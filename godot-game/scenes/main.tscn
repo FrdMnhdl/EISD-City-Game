@@ -1,0 +1,30 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/main_game.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/core/camera_rig.gd" id="2_cam"]
+[ext_resource type="Script" path="res://scripts/ui/hud_controller.gd" id="3_hud"]
+[ext_resource type="Script" path="res://scripts/ui/dialogue_ui.gd" id="4_dlg"]
+[ext_resource type="Script" path="res://scripts/ui/quiz_ui.gd" id="5_quiz"]
+[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="6_pause"]
+
+[node name="MainGame" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="CameraRig" type="Camera2D" parent="."]
+position = Vector2(320, 180)
+zoom = Vector2(2, 2)
+script = ExtResource("2_cam")
+
+[node name="LevelContainer" type="Node2D" parent="."]
+
+[node name="HudController" type="CanvasLayer" parent="."]
+script = ExtResource("3_hud")
+
+[node name="DialogueUI" type="CanvasLayer" parent="."]
+script = ExtResource("4_dlg")
+
+[node name="QuizUI" type="CanvasLayer" parent="."]
+script = ExtResource("5_quiz")
+
+[node name="PauseMenu" type="CanvasLayer" parent="."]
+script = ExtResource("6_pause")
