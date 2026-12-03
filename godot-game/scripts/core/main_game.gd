@@ -19,7 +19,6 @@ var _fade_rect: ColorRect
 func _ready() -> void:
 	_build_transition_overlay()
 	hud.pause_requested.connect(func() -> void: GameState.toggle_pause())
-	pause_menu.touch_toggle_changed.connect(func(on: bool) -> void: hud.set_touch_controls_enabled(on))
 	BridgeManager.notify_ready()
 	call_deferred("_start_game_flow")
 

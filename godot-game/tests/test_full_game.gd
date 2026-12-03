@@ -221,14 +221,34 @@ func test_mobile_touch_hud_autodetect(gs: Node) -> void:
 	gs.call("set_touch_device", true)
 	assert_eq(touch_root.visible, true, "mobile_shows_touch_controls_auto")
 
-	# Verify enlarged inward layout & spacing
+	# Verify enlarged inward layout, spacing, transparency & responsive mobile HUD sizing
 	var left_pad: HBoxContainer = touch_root.get_child(0) as HBoxContainer
 	var btn_jump: Button = touch_root.get_child(1) as Button
+	var pause_btn: Button = hud.get("_pause_btn") as Button
 	assert_true(left_pad.offset_left >= 100.0, "left_pad_away_from_left_edge")
 	assert_true(left_pad.offset_bottom <= -70.0, "left_pad_away_from_bottom_edge")
 	assert_true(left_pad.get_theme_constant("separation") >= 50, "left_right_wide_separation")
 	assert_true(btn_jump.custom_minimum_size.x >= 170.0 and btn_jump.custom_minimum_size.y >= 120.0, "jump_button_enlarged")
 	assert_true(btn_jump.offset_right <= -100.0, "jump_button_away_from_right_edge")
+	assert_true(btn_jump.modulate.a <= 0.75, "touch_button_transparent")
+	assert_true(pause_btn.custom_minimum_size.x >= 120.0, "mobile_pause_btn_enlarged")
+
+	# Verify enlarged mobile QuizUI
+	var qui := CanvasLayer.new()
+	qui.set_script(load("res://scripts/ui/quiz_ui.gd"))
+	root.add_child(qui)
+	await process_frame
+	var q_panel: PanelContainer = qui.get("_panel") as PanelContainer
+	assert_true(q_panel.custom_minimum_size.x >= 1000.0, "mobile_quiz_panel_enlarged")
+	qui.queue_free()
+
+	# Verify PauseMenu removed manual touch toggle
+	var pm := CanvasLayer.new()
+	pm.set_script(load("res://scripts/ui/pause_menu.gd"))
+	root.add_child(pm)
+	await process_frame
+	assert_eq(pm.get("_touch_check"), null, "pause_menu_no_manual_touch_toggle")
+	pm.queue_free()
 
 	gs.call("set_touch_device", false)
 	hud.queue_free()

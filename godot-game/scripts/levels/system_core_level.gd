@@ -522,10 +522,6 @@ func _build_boss_hud() -> void:
 	# Clean Boss Health Bar ONLY (NO attack-count text!)
 	_boss_panel = PanelContainer.new()
 	_boss_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_boss_panel.offset_left = 300
-	_boss_panel.offset_right = -300
-	_boss_panel.offset_top = -54
-	_boss_panel.offset_bottom = -12
 	_boss_panel.visible = false
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.06, 0.02, 0.04, 0.88)
@@ -549,7 +545,6 @@ func _build_boss_hud() -> void:
 	_boss_hp_label = Label.new()
 	_boss_hp_label.text = "SYSTEM GUARDIAN MK-I"
 	_boss_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_boss_hp_label.add_theme_font_size_override("font_size", 12)
 	_boss_hp_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.55))
 	vbox.add_child(_boss_hp_label)
 
@@ -558,7 +553,6 @@ func _build_boss_hud() -> void:
 	_boss_hp_bar.max_value = 3.0
 	_boss_hp_bar.value = 3.0
 	_boss_hp_bar.show_percentage = false
-	_boss_hp_bar.custom_minimum_size = Vector2(0, 9)
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color(0.05, 0.02, 0.03, 1.0)
 	bg.set_corner_radius_all(3)
@@ -568,6 +562,27 @@ func _build_boss_hud() -> void:
 	_boss_hp_bar.add_theme_stylebox_override("background", bg)
 	_boss_hp_bar.add_theme_stylebox_override("fill", fill)
 	vbox.add_child(_boss_hp_bar)
+	_apply_responsive_boss_hud()
+	if not GameState.touch_device_changed.is_connected(_on_boss_hud_touch_changed):
+		GameState.touch_device_changed.connect(_on_boss_hud_touch_changed)
+
+
+func _on_boss_hud_touch_changed(_enabled: bool) -> void:
+	_apply_responsive_boss_hud()
+
+
+func _apply_responsive_boss_hud() -> void:
+	if not is_instance_valid(_boss_panel):
+		return
+	var is_mobile := GameState.is_touch_device
+	_boss_panel.offset_left = 424 if is_mobile else 300
+	_boss_panel.offset_right = -424 if is_mobile else -300
+	_boss_panel.offset_top = -76 if is_mobile else -54
+	_boss_panel.offset_bottom = -14 if is_mobile else -12
+	if is_instance_valid(_boss_hp_label):
+		_boss_hp_label.add_theme_font_size_override("font_size", 17 if is_mobile else 13)
+	if is_instance_valid(_boss_hp_bar):
+		_boss_hp_bar.custom_minimum_size = Vector2(0, 15 if is_mobile else 9)
 
 
 func _on_bridge_entered(body: Node2D) -> void:

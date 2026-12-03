@@ -6,6 +6,8 @@ signal answer_wrong(question_id: String, selected_option_id: String)
 signal quiz_timed_out(question_id: String)
 
 var _root: Control
+var _dimmer: ColorRect
+var _top_holder: CenterContainer
 var _panel: PanelContainer
 var _area_badge: Label
 var _timer_label: Label
@@ -28,6 +30,8 @@ var _close_after_wrong: bool = false
 func _ready() -> void:
 	layer = 30
 	_build_ui()
+	_apply_responsive_layout()
+	GameState.touch_device_changed.connect(func(_on: bool) -> void: _apply_responsive_layout())
 	_root.visible = false
 
 
@@ -38,19 +42,19 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_root)
 
-	var dimmer := ColorRect.new()
-	dimmer.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	dimmer.offset_bottom = 492
-	dimmer.color = Color(0.02, 0.04, 0.09, 0.28)
-	dimmer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(dimmer)
+	_dimmer = ColorRect.new()
+	_dimmer.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_dimmer.offset_bottom = 492
+	_dimmer.color = Color(0.02, 0.04, 0.09, 0.28)
+	_dimmer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_dimmer)
 
-	var top_holder := CenterContainer.new()
-	top_holder.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	top_holder.offset_top = 122
-	top_holder.offset_bottom = 486
-	top_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(top_holder)
+	_top_holder = CenterContainer.new()
+	_top_holder.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_top_holder.offset_top = 122
+	_top_holder.offset_bottom = 486
+	_top_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_top_holder)
 
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(820, 0)
@@ -64,7 +68,7 @@ func _build_ui() -> void:
 	sb.content_margin_top = 14
 	sb.content_margin_bottom = 14
 	_panel.add_theme_stylebox_override("panel", sb)
-	top_holder.add_child(_panel)
+	_top_holder.add_child(_panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 9)
@@ -158,7 +162,9 @@ func open_quiz(question_id: String, time_limit_secs: float = 20.0, close_on_wron
 		child.queue_free()
 	_option_buttons.clear()
 
+	_apply_responsive_layout()
 	var options: Array = q.get("options", [])
+	var is_mobile := GameState.is_touch_device
 	for opt in options:
 		if typeof(opt) != TYPE_DICTIONARY:
 			continue
@@ -169,8 +175,8 @@ func open_quiz(question_id: String, time_limit_secs: float = 20.0, close_on_wron
 		btn.text = "%s.  %s" % [opt_id, opt_text]
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		btn.custom_minimum_size = Vector2(0, 42)
-		btn.add_theme_font_size_override("font_size", 16)
+		btn.custom_minimum_size = Vector2(0, 62 if is_mobile else 42)
+		btn.add_theme_font_size_override("font_size", 22 if is_mobile else 16)
 		btn.focus_mode = Control.FOCUS_NONE
 		_apply_option_style(btn, "default")
 		btn.pressed.connect(_on_option_selected.bind(opt_id))
@@ -181,6 +187,27 @@ func open_quiz(question_id: String, time_limit_secs: float = 20.0, close_on_wron
 	_panel.modulate.a = 0.0
 	var tw := create_tween()
 	tw.tween_property(_panel, "modulate:a", 1.0, 0.16)
+
+
+func _apply_responsive_layout() -> void:
+	if not is_instance_valid(_panel):
+		return
+	var is_mobile := GameState.is_touch_device
+	_dimmer.offset_bottom = 696 if is_mobile else 492
+	_top_holder.offset_top = 86 if is_mobile else 122
+	_top_holder.offset_bottom = 682 if is_mobile else 486
+	_panel.custom_minimum_size = Vector2(1060 if is_mobile else 820, 0)
+	_area_badge.add_theme_font_size_override("font_size", 21 if is_mobile else 16)
+	_timer_label.add_theme_font_size_override("font_size", 23 if is_mobile else 18)
+	_timer_bar.custom_minimum_size = Vector2(0, 14 if is_mobile else 10)
+	_question_label.add_theme_font_size_override("font_size", 25 if is_mobile else 19)
+	_options_box.add_theme_constant_override("separation", 10 if is_mobile else 7)
+	_feedback_label.add_theme_font_size_override("font_size", 21 if is_mobile else 16)
+	for btn_var in _option_buttons.values():
+		var btn := btn_var as Button
+		if is_instance_valid(btn):
+			btn.custom_minimum_size = Vector2(0, 62 if is_mobile else 42)
+			btn.add_theme_font_size_override("font_size", 22 if is_mobile else 16)
 
 
 func close_quiz() -> void:

@@ -2,13 +2,11 @@ class_name PauseMenu
 extends CanvasLayer
 
 signal resume_requested()
-signal touch_toggle_changed(enabled: bool)
 signal main_menu_requested()
 
 var _root: Control
 var _music_slider: HSlider
 var _sfx_slider: HSlider
-var _touch_check: CheckButton
 
 
 func _ready() -> void:
@@ -90,15 +88,6 @@ func _build_ui() -> void:
 	)
 	vbox.add_child(_sfx_slider)
 
-	_touch_check = CheckButton.new()
-	_touch_check.text = "Tampilkan Tombol Sentuh"
-	_touch_check.button_pressed = GameState.is_touch_device
-	_touch_check.toggled.connect(func(on: bool) -> void:
-		GameState.set_touch_device(on)
-		touch_toggle_changed.emit(on)
-	)
-	vbox.add_child(_touch_check)
-
 	var btn_resume := _make_btn("LANJUTKAN PERMAINAN", Color(0.0, 0.45, 0.42), Color(0.0, 0.94, 0.78))
 	btn_resume.pressed.connect(func() -> void:
 		AudioManager.play_sfx("ui_click", 0.02)
@@ -138,7 +127,6 @@ func _on_pause_changed(paused: bool) -> void:
 	if paused:
 		_music_slider.value = GameState.music_volume
 		_sfx_slider.value = GameState.sfx_volume
-		_touch_check.set_pressed_no_signal(GameState.is_touch_device)
 
 
 func _unhandled_input(event: InputEvent) -> void:

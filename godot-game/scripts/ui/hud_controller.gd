@@ -6,11 +6,14 @@ signal touch_left_changed(pressed: bool)
 signal touch_right_changed(pressed: bool)
 signal touch_jump_changed(pressed: bool)
 
+var _avatar_frame: PanelContainer
 var _player_avatar: TextureRect
 var _player_label: Label
+var _dot_sep: Label
 var _area_label: Label
 var _life_icons: Array[Control] = []
 var _progress_pips: Array[ColorRect] = []
+var _score_cap_label: Label
 var _score_value_label: Label
 var _score_delta_label: Label
 var _objective_pill: PanelContainer
@@ -18,6 +21,9 @@ var _objective_label: Label
 var _chase_box: PanelContainer
 var _chase_bar: ProgressBar
 var _chase_label: Label
+var _pause_btn: Button
+var _pause_icon: Control
+var _pause_lbl: Label
 var _touch_root: Control
 var _delta_tween: Tween
 var _touch_override: int = -1
@@ -93,6 +99,9 @@ class HeartIcon extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
+		var sx := size.x / 16.0
+		var sy := size.y / 14.0
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(sx, sy))
 		var col := Color(1.0, 0.24, 0.38, 1.0) if active else Color(0.24, 0.28, 0.38, 0.65)
 		var hi := Color(1.0, 0.68, 0.76, 0.95) if active else Color(0.28, 0.32, 0.42, 0.3)
 		var pts := PackedVector2Array([
@@ -109,16 +118,21 @@ class HeartIcon extends Control:
 		])
 		draw_colored_polygon(pts, col)
 		draw_rect(Rect2(3.5, 3.0, 2.5, 2.0), hi)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _ready() -> void:
 	layer = 10
 	_build_ui()
+	_apply_responsive_hud()
 	GameState.player_name_changed.connect(_on_player_name_changed)
 	GameState.player_gender_changed.connect(_on_player_gender_changed)
 	GameState.area_changed.connect(_on_area_changed)
 	GameState.lives_changed.connect(_on_lives_changed)
-	GameState.touch_device_changed.connect(func(_on: bool) -> void: _update_touch_visibility())
+	GameState.touch_device_changed.connect(func(_on: bool) -> void:
+		_apply_responsive_hud()
+		_update_touch_visibility()
+	)
 	ScoreManager.score_changed.connect(_on_score_changed)
 	ScoreManager.stats_updated.connect(_refresh_progress)
 	_on_player_name_changed(GameState.player_name)
@@ -161,17 +175,17 @@ func _build_ui() -> void:
 	agent_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	agent_card.add_child(agent_row)
 
-	var avatar_frame := PanelContainer.new()
+	_avatar_frame = PanelContainer.new()
 	var av_sb := StyleBoxFlat.new()
 	av_sb.bg_color = Color(0.05, 0.1, 0.18, 1.0)
 	av_sb.border_color = Color(0.0, 0.94, 0.78, 0.75)
 	av_sb.set_border_width_all(1)
 	av_sb.set_corner_radius_all(6)
 	av_sb.set_content_margin_all(2)
-	avatar_frame.add_theme_stylebox_override("panel", av_sb)
-	avatar_frame.custom_minimum_size = Vector2(40, 40)
-	avatar_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	agent_row.add_child(avatar_frame)
+	_avatar_frame.add_theme_stylebox_override("panel", av_sb)
+	_avatar_frame.custom_minimum_size = Vector2(40, 40)
+	_avatar_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	agent_row.add_child(_avatar_frame)
 
 	_player_avatar = TextureRect.new()
 	_player_avatar.custom_minimum_size = Vector2(36, 36)
@@ -181,7 +195,7 @@ func _build_ui() -> void:
 	if ResourceLoader.exists("res://assets/portraits/portrait_player.png"):
 		_player_avatar.texture = load("res://assets/portraits/portrait_player.png") as Texture2D
 	_player_avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	avatar_frame.add_child(_player_avatar)
+	_avatar_frame.add_child(_player_avatar)
 
 	var agent_info := VBoxContainer.new()
 	agent_info.add_theme_constant_override("separation", 3)
@@ -196,8 +210,8 @@ func _build_ui() -> void:
 	_player_label = _make_label("PESERTA", 15, Color(0.96, 0.99, 1.0))
 	name_area_row.add_child(_player_label)
 
-	var dot_sep := _make_label("/", 12, Color(0.0, 0.94, 0.78, 0.75))
-	name_area_row.add_child(dot_sep)
+	_dot_sep = _make_label("/", 12, Color(0.0, 0.94, 0.78, 0.75))
+	name_area_row.add_child(_dot_sep)
 
 	_area_label = _make_label("NEON DISTRICT", 12, Color(0.0, 0.94, 0.78))
 	name_area_row.add_child(_area_label)
@@ -309,9 +323,9 @@ func _build_ui() -> void:
 	score_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	score_hbox.add_child(score_col)
 
-	var sc_cap := _make_label("SKOR", 10, Color(0.55, 0.72, 0.85))
-	sc_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	score_col.add_child(sc_cap)
+	_score_cap_label = _make_label("SKOR", 10, Color(0.55, 0.72, 0.85))
+	_score_cap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	score_col.add_child(_score_cap_label)
 
 	_score_value_label = _make_label("0", 20, Color(0.96, 0.99, 1.0))
 	_score_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -321,12 +335,12 @@ func _build_ui() -> void:
 	_score_delta_label.visible = false
 	score_hbox.add_child(_score_delta_label)
 
-	var pause_btn := Button.new()
-	pause_btn.text = ""
-	pause_btn.custom_minimum_size = Vector2(96, 44)
-	pause_btn.focus_mode = Control.FOCUS_NONE
-	_style_button(pause_btn, Color(0.04, 0.08, 0.16, 0.85), Color(0.0, 0.94, 0.78, 0.5))
-	pause_btn.pressed.connect(func() -> void:
+	_pause_btn = Button.new()
+	_pause_btn.text = ""
+	_pause_btn.custom_minimum_size = Vector2(96, 44)
+	_pause_btn.focus_mode = Control.FOCUS_NONE
+	_style_button(_pause_btn, Color(0.04, 0.08, 0.16, 0.85), Color(0.0, 0.94, 0.78, 0.5))
+	_pause_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("ui_click", 0.02)
 		pause_requested.emit()
 	)
@@ -335,12 +349,13 @@ func _build_ui() -> void:
 	pause_content.alignment = BoxContainer.ALIGNMENT_CENTER
 	pause_content.add_theme_constant_override("separation", 6)
 	pause_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pause_btn.add_child(pause_content)
-	pause_content.add_child(TouchIcon.new("pause", Vector2(18, 20)))
-	var pause_lbl := _make_label("JEDA", 13, Color(0.92, 0.98, 1.0))
-	pause_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pause_content.add_child(pause_lbl)
-	right_row.add_child(pause_btn)
+	_pause_btn.add_child(pause_content)
+	_pause_icon = TouchIcon.new("pause", Vector2(18, 20))
+	pause_content.add_child(_pause_icon)
+	_pause_lbl = _make_label("JEDA", 13, Color(0.92, 0.98, 1.0))
+	_pause_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pause_content.add_child(_pause_lbl)
+	right_row.add_child(_pause_btn)
 
 	# Mobile Touch Controls (STRICT: Left, Right, Jump ONLY — large ergonomic inward buttons with wide separation)
 	_touch_root = Control.new()
@@ -399,12 +414,13 @@ func _make_touch_icon_button(icon_kind: String, sub_label: String, min_size: Vec
 	b.focus_mode = Control.FOCUS_NONE
 	for state_name in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
-		var base_bg := Color(0.03, 0.08, 0.17, 0.78)
-		sb.bg_color = base_bg.lightened(0.14) if state_name == "hover" else (base_bg.lightened(0.28) if state_name == "pressed" else base_bg)
-		sb.border_color = Color(0.0, 0.96, 0.82, 0.96) if state_name != "normal" else Color(0.0, 0.94, 0.78, 0.85)
+		var base_bg := Color(0.03, 0.08, 0.17, 0.26)
+		sb.bg_color = Color(0.05, 0.14, 0.26, 0.36) if state_name == "hover" else (Color(0.08, 0.22, 0.36, 0.48) if state_name == "pressed" else base_bg)
+		sb.border_color = Color(0.0, 0.96, 0.82, 0.62) if state_name != "normal" else Color(0.0, 0.94, 0.78, 0.45)
 		sb.set_border_width_all(2)
 		sb.set_corner_radius_all(14)
 		b.add_theme_stylebox_override(state_name, sb)
+	b.modulate = Color(1.0, 1.0, 1.0, 0.70)
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -420,6 +436,45 @@ func _make_touch_icon_button(icon_kind: String, sub_label: String, min_size: Vec
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(lbl)
 	return b
+
+
+func _apply_responsive_hud() -> void:
+	var is_mobile := GameState.is_touch_device
+	if is_instance_valid(_avatar_frame):
+		_avatar_frame.custom_minimum_size = Vector2(56, 56) if is_mobile else Vector2(40, 40)
+	if is_instance_valid(_player_avatar):
+		_player_avatar.custom_minimum_size = Vector2(50, 50) if is_mobile else Vector2(36, 36)
+	if is_instance_valid(_player_label):
+		_player_label.add_theme_font_size_override("font_size", 20 if is_mobile else 15)
+	if is_instance_valid(_dot_sep):
+		_dot_sep.add_theme_font_size_override("font_size", 16 if is_mobile else 12)
+	if is_instance_valid(_area_label):
+		_area_label.add_theme_font_size_override("font_size", 16 if is_mobile else 12)
+	for heart in _life_icons:
+		if is_instance_valid(heart):
+			heart.custom_minimum_size = Vector2(22, 19) if is_mobile else Vector2(16, 14)
+			heart.queue_redraw()
+	for pip in _progress_pips:
+		if is_instance_valid(pip):
+			pip.custom_minimum_size = Vector2(15, 7) if is_mobile else Vector2(11, 5)
+	if is_instance_valid(_objective_label):
+		_objective_label.add_theme_font_size_override("font_size", 17 if is_mobile else 13)
+	if is_instance_valid(_chase_label):
+		_chase_label.add_theme_font_size_override("font_size", 15 if is_mobile else 11)
+	if is_instance_valid(_chase_bar):
+		_chase_bar.custom_minimum_size = Vector2(340, 11) if is_mobile else Vector2(280, 7)
+	if is_instance_valid(_score_cap_label):
+		_score_cap_label.add_theme_font_size_override("font_size", 14 if is_mobile else 10)
+	if is_instance_valid(_score_value_label):
+		_score_value_label.add_theme_font_size_override("font_size", 28 if is_mobile else 20)
+	if is_instance_valid(_score_delta_label):
+		_score_delta_label.add_theme_font_size_override("font_size", 20 if is_mobile else 15)
+	if is_instance_valid(_pause_btn):
+		_pause_btn.custom_minimum_size = Vector2(130, 58) if is_mobile else Vector2(96, 44)
+	if is_instance_valid(_pause_icon):
+		_pause_icon.custom_minimum_size = Vector2(24, 26) if is_mobile else Vector2(18, 20)
+	if is_instance_valid(_pause_lbl):
+		_pause_lbl.add_theme_font_size_override("font_size", 18 if is_mobile else 13)
 
 
 func _make_glass_panel(bg: Color, accent_col: Color, left_accent_w: int, right_accent_w: int) -> PanelContainer:
