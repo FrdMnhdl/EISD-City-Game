@@ -1,0 +1,9 @@
+# Environment secrets & local overrides
+web-app/.env
+web-app/.env.local
+web-app/.env.*.local
+!web-app/.env.example
+
+# Hosting metadata
+.vercel
+web-app/.vercel

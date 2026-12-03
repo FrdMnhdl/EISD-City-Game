@@ -22,6 +22,10 @@ CREATE INDEX IF NOT EXISTS idx_game_results_leaderboard
 
 ALTER TABLE public.game_results ENABLE ROW LEVEL SECURITY;
 
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT SELECT ON public.game_results TO anon, authenticated;
+GRANT ALL PRIVILEGES ON public.game_results TO service_role;
+
 -- Public read access for leaderboard display
 DROP POLICY IF EXISTS "Public leaderboard read" ON public.game_results;
 CREATE POLICY "Public leaderboard read"
