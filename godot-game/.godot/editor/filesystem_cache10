@@ -144,7 +144,7 @@ player.tscn::PackedScene::-1::1796311163::0::1::::<><><>0<>0<><>::res://scripts/
 data_leviathan.gd::GDScript::5949748758917176411::1796295268::0::1::::DataLeviathan<>Node2D<><>0<>0<><>::
 system_guardian_boss.gd::GDScript::2941134683428649753::1796296119::0::1::::SystemGuardianBoss<>Node2D<><>0<>0<><>::
 ::res://scripts/characters/::1796224960
-player_controller.gd::GDScript::1424889659149962694::1796231172::0::1::::PlayerController<>CharacterBody2D<><>0<>0<><>::
+player_controller.gd::GDScript::1424889659149962694::1796312084::0::1::::PlayerController<>CharacterBody2D<><>0<>0<><>::
 ::res://scripts/cinematics/::1796225894
 ending_cinematic.gd::GDScript::1768989586959866804::1796295457::0::1::::EndingCinematic<>Node2D<><>0<>0<><>::
 opening_cinematic.gd::GDScript::8221598941760025657::1796295456::0::1::::OpeningCinematic<>Node2D<><>0<>0<><>::

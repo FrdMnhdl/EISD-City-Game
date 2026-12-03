@@ -41,12 +41,15 @@ var _virtual_jump_just_released: bool = false
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var dust_particles: CPUParticles2D = $DustParticles
+var _base_sprite_scale: Vector2 = Vector2(0.5, 0.5)
 
 
 func _ready() -> void:
 	add_to_group("player")
 	floor_stop_on_slope = true
 	floor_snap_length = 4.0
+	if sprite:
+		_base_sprite_scale = sprite.scale
 	if not GameState.player_gender_changed.is_connected(_on_gender_changed):
 		GameState.player_gender_changed.connect(_on_gender_changed)
 	_apply_gender_sprites(GameState.player_gender)
@@ -118,9 +121,9 @@ func _squash(target: Vector2) -> void:
 		return
 	if _scale_tween and _scale_tween.is_valid():
 		_scale_tween.kill()
-	sprite.scale = target
+	sprite.scale = Vector2(target.x * _base_sprite_scale.x, target.y * _base_sprite_scale.y)
 	_scale_tween = create_tween()
-	_scale_tween.tween_property(sprite, "scale", Vector2.ONE, 0.16) \
+	_scale_tween.tween_property(sprite, "scale", _base_sprite_scale, 0.16) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
