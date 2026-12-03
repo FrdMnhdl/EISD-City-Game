@@ -164,9 +164,9 @@ system_core_level.gd::GDScript::8455741922703804031::1796307128::0::1::::SystemC
 dialogue_ui.gd::GDScript::5596768551968248294::1796311164::0::1::::DialogueUI<>CanvasLayer<><>0<>0<><>::
 hud_controller.gd::GDScript::2877892131575382849::1796311166::0::1::::HudController<>CanvasLayer<><>0<>0<><>::
 pause_menu.gd::GDScript::1104855312573419098::1796307101::0::1::::PauseMenu<>CanvasLayer<><>0<>0<><>::
-quiz_ui.gd::GDScript::5135739912489490608::1796307106::0::1::::QuizUI<>CanvasLayer<><>0<>0<><>::
+quiz_ui.gd::GDScript::5135739912489490608::1796314194::0::1::::QuizUI<>CanvasLayer<><>0<>0<><>::
 ::res://tests/::1796235472
-test_full_game.gd::GDScript::1364217711209267900::1796307183::0::1::::<>SceneTree<><>0<>0<><>::
+test_full_game.gd::GDScript::1364217711209267900::1796314315::0::1::::<>SceneTree<><>0<>0<><>::
 test_neon_3act_flow.gd::GDScript::7571996130416526908::1796234925::0::1::::<>SceneTree<><>0<>0<><>::
 test_underground_3stage_flow.gd::GDScript::2963262838704667589::1796235457::0::1::::<>SceneTree<><>0<>0<><>::
 test_vertical_slice.gd::GDScript::6523784147074254579::1796225078::0::1::::<>SceneTree<><>0<>0<><>::

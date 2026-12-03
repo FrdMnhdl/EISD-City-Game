@@ -15,12 +15,17 @@ var _timer_bar: ProgressBar
 var _question_label: Label
 var _options_box: VBoxContainer
 var _feedback_label: Label
+var _prep_box: CenterContainer
+var _prep_title_label: Label
+var _prep_count_label: Label
 
 var _option_buttons: Dictionary = {}
 var _wrong_marked_ids: Dictionary = {}
 var _current_question_id: String = ""
 var _time_total: float = 20.0
 var _time_left: float = 20.0
+var _prep_remaining: float = 0.0
+var _last_prep_step: int = 0
 var _is_open: bool = false
 var _input_locked: bool = false
 var _solved: bool = false
@@ -108,6 +113,31 @@ func _build_ui() -> void:
 	_timer_bar.add_theme_stylebox_override("fill", tb_fill)
 	vbox.add_child(_timer_bar)
 
+	# Minimalist 3-second ready countdown view
+	_prep_box = CenterContainer.new()
+	_prep_box.custom_minimum_size = Vector2(0, 180)
+	_prep_box.visible = false
+	vbox.add_child(_prep_box)
+
+	var prep_inner := VBoxContainer.new()
+	prep_inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	prep_inner.add_theme_constant_override("separation", 6)
+	_prep_box.add_child(prep_inner)
+
+	_prep_title_label = Label.new()
+	_prep_title_label.text = "BERSIAP MENJAWAB"
+	_prep_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prep_title_label.add_theme_font_size_override("font_size", 14)
+	_prep_title_label.add_theme_color_override("font_color", Color(0.62, 0.76, 0.9, 0.9))
+	prep_inner.add_child(_prep_title_label)
+
+	_prep_count_label = Label.new()
+	_prep_count_label.text = "3"
+	_prep_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prep_count_label.add_theme_font_size_override("font_size", 64)
+	_prep_count_label.add_theme_color_override("font_color", Color(0.0, 0.94, 0.78))
+	prep_inner.add_child(_prep_count_label)
+
 	# Question text
 	_question_label = Label.new()
 	_question_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -137,8 +167,10 @@ func open_quiz(question_id: String, time_limit_secs: float = 20.0, close_on_wron
 	_current_question_id = question_id
 	_time_total = maxf(5.0, time_limit_secs)
 	_time_left = _time_total
+	_prep_remaining = 3.0
+	_last_prep_step = 3
 	_is_open = true
-	_input_locked = false
+	_input_locked = true
 	_solved = false
 	_close_after_wrong = close_on_wrong
 	_wrong_marked_ids.clear()
@@ -156,6 +188,14 @@ func open_quiz(question_id: String, time_limit_secs: float = 20.0, close_on_wron
 	_timer_bar.max_value = _time_total
 	_timer_bar.value = _time_left
 	_update_timer_visuals()
+	_timer_label.text = "BERSIAP  |  %d dtk" % ceili(_time_total)
+
+	# Hold question & options behind minimalist 3s countdown
+	_prep_box.visible = true
+	_prep_count_label.text = "3"
+	_question_label.visible = false
+	_options_box.visible = false
+	_feedback_label.visible = false
 
 	# Rebuild 4 option buttons
 	for child in _options_box.get_children():
@@ -187,6 +227,7 @@ func open_quiz(question_id: String, time_limit_secs: float = 20.0, close_on_wron
 	_panel.modulate.a = 0.0
 	var tw := create_tween()
 	tw.tween_property(_panel, "modulate:a", 1.0, 0.16)
+	_animate_prep_tick()
 
 
 func _apply_responsive_layout() -> void:
@@ -203,6 +244,10 @@ func _apply_responsive_layout() -> void:
 	_question_label.add_theme_font_size_override("font_size", 25 if is_mobile else 19)
 	_options_box.add_theme_constant_override("separation", 10 if is_mobile else 7)
 	_feedback_label.add_theme_font_size_override("font_size", 21 if is_mobile else 16)
+	if is_instance_valid(_prep_box):
+		_prep_box.custom_minimum_size = Vector2(0, 240 if is_mobile else 180)
+		_prep_title_label.add_theme_font_size_override("font_size", 18 if is_mobile else 14)
+		_prep_count_label.add_theme_font_size_override("font_size", 84 if is_mobile else 64)
 	for btn_var in _option_buttons.values():
 		var btn := btn_var as Button
 		if is_instance_valid(btn):
@@ -213,6 +258,10 @@ func _apply_responsive_layout() -> void:
 func close_quiz() -> void:
 	_is_open = false
 	_input_locked = true
+	_prep_remaining = 0.0
+	_last_prep_step = 0
+	if is_instance_valid(_prep_box):
+		_prep_box.visible = false
 	_root.visible = false
 	GameState.active_quiz_open = false
 	AudioManager.set_music_ducked(false)
@@ -271,8 +320,37 @@ func _on_option_selected(option_id: String) -> void:
 				_input_locked = false
 
 
+func _animate_prep_tick() -> void:
+	if not is_instance_valid(_prep_count_label):
+		return
+	_prep_count_label.pivot_offset = _prep_count_label.size * 0.5
+	_prep_count_label.scale = Vector2(1.18, 1.18)
+	_prep_count_label.modulate.a = 0.55
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(_prep_count_label, "scale", Vector2.ONE, 0.22) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_prep_count_label, "modulate:a", 1.0, 0.16)
+
+
 func _process(delta: float) -> void:
 	if not _is_open or _solved:
+		return
+	if _prep_remaining > 0.0:
+		_prep_remaining = maxf(0.0, _prep_remaining - delta)
+		if _prep_remaining > 0.0:
+			var step := maxi(1, ceili(_prep_remaining))
+			if step != _last_prep_step:
+				_last_prep_step = step
+				_prep_count_label.text = str(step)
+				_animate_prep_tick()
+			return
+		# Countdown finished: reveal question and start scoring timer
+		_prep_box.visible = false
+		_question_label.visible = true
+		_options_box.visible = true
+		_feedback_label.visible = true
+		_input_locked = false
+		_update_timer_visuals()
 		return
 	_time_left = maxf(0.0, _time_left - delta)
 	_timer_bar.value = _time_left

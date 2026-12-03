@@ -233,13 +233,21 @@ func test_mobile_touch_hud_autodetect(gs: Node) -> void:
 	assert_true(btn_jump.modulate.a <= 0.75, "touch_button_transparent")
 	assert_true(pause_btn.custom_minimum_size.x >= 120.0, "mobile_pause_btn_enlarged")
 
-	# Verify enlarged mobile QuizUI
+	# Verify enlarged mobile QuizUI & 3s ready countdown
 	var qui := CanvasLayer.new()
 	qui.set_script(load("res://scripts/ui/quiz_ui.gd"))
 	root.add_child(qui)
 	await process_frame
 	var q_panel: PanelContainer = qui.get("_panel") as PanelContainer
 	assert_true(q_panel.custom_minimum_size.x >= 1000.0, "mobile_quiz_panel_enlarged")
+	qui.call("open_quiz", "neon_q01", 20.0, false)
+	qui.call("_process", 1.0)
+	assert_eq(float(qui.call("get_remaining_time")), 20.0, "quiz_timer_paused_during_3s_countdown")
+	assert_true(bool((qui.get("_prep_box") as Control).visible), "quiz_prep_countdown_visible")
+	qui.call("_process", 2.1)
+	assert_true(not bool((qui.get("_prep_box") as Control).visible), "quiz_prep_countdown_hidden_after_3s")
+	assert_true(bool((qui.get("_question_label") as Control).visible), "quiz_question_revealed_after_3s")
+	qui.call("close_quiz")
 	qui.queue_free()
 
 	# Verify PauseMenu removed manual touch toggle

@@ -6,13 +6,11 @@ import type { RankedLeaderboardEntry } from "../types/game";
 export const LeaderboardPage: React.FC = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-  const [mode, setMode] = useState<"supabase" | "local_fallback">("local_fallback");
   const [entries, setEntries] = useState<RankedLeaderboardEntry[]>([]);
 
   const loadData = async () => {
     setLoading(true);
     const res = await fetchLeaderboard(10);
-    setMode(res.mode);
     setEntries(res.entries);
     setLoading(false);
   };
@@ -31,11 +29,6 @@ export const LeaderboardPage: React.FC = () => {
           <div>
             <div className="eyebrow-chip">TOP 10 PESERTA</div>
             <h1 className="result-title">PAPAN PERINGKAT</h1>
-          </div>
-          <div className={`mode-pill ${mode === "supabase" ? "sync-live" : "sync-local"}`}>
-            {mode === "supabase"
-              ? "Papan Peringkat Bersama (Supabase)"
-              : "Mode Lokal (Fallback Pengembangan)"}
           </div>
         </div>
 
