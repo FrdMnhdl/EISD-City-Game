@@ -57,7 +57,7 @@ var _approach_hover_plats: Array[Dictionary] = []
 var _approach_crates: Array[Dictionary] = []
 var _approach_conduits: Array[Dictionary] = []
 var _preboss_checkpoint_reached: bool = false
-var _preboss_beacon: ColorRect
+var _preboss_beacon: Sprite2D
 
 var _active_console_spots: Array[Vector2] = []
 var _phase_index: int = 0
@@ -1189,13 +1189,8 @@ func _build_preboss_corridor_obstacles() -> void:
 		csp.texture = cond_tex
 		csp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		csp.position = Vector2(0.0, -14.0)
-		csp.modulate = Color(1.12, 0.72, 0.72, 1.0)
+		csp.modulate = Color(1.08, 0.80, 0.78, 1.0)
 		cond_holder.add_child(csp)
-	var cond_pad := ColorRect.new()
-	cond_pad.position = Vector2(-19.0, -4.0)
-	cond_pad.size = Vector2(38.0, 4.0)
-	cond_pad.color = Color(1.0, 0.18, 0.30, 0.92)
-	cond_holder.add_child(cond_pad)
 	var arcs := CPUParticles2D.new()
 	arcs.position = Vector2(0.0, -16.0)
 	arcs.amount = 18
@@ -1233,24 +1228,25 @@ func _build_preboss_corridor_obstacles() -> void:
 		crsp.texture = crate_tex
 		crsp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		crsp.position = Vector2(0.0, -18.0)
-		crsp.modulate = Color(1.12, 0.72, 0.72, 1.0)
+		crsp.modulate = Color(1.06, 0.88, 0.86, 1.0)
 		crate_holder.add_child(crsp)
-	# Red hazard trim + active warning light clearly marks crate as lethal obstacle (do not touch)
-	var cr_aura := ColorRect.new()
-	cr_aura.position = Vector2(-19.0, -34.0)
-	cr_aura.size = Vector2(38.0, 34.0)
-	cr_aura.color = Color(1.0, 0.14, 0.28, 0.16)
-	crate_holder.add_child(cr_aura)
-	var cr_top := ColorRect.new()
-	cr_top.position = Vector2(-18.0, -35.0)
-	cr_top.size = Vector2(36.0, 3.0)
-	cr_top.color = Color(1.0, 0.18, 0.30, 0.96)
-	crate_holder.add_child(cr_top)
-	var cr_beacon := ColorRect.new()
-	cr_beacon.position = Vector2(-4.0, -39.0)
-	cr_beacon.size = Vector2(8.0, 4.0)
-	cr_beacon.color = Color(1.0, 0.22, 0.30, 1.0)
-	crate_holder.add_child(cr_beacon)
+	# Organic overloaded red-orange electric sparks signal active hazard without flat bars
+	var cr_sparks := CPUParticles2D.new()
+	cr_sparks.position = Vector2(0.0, -20.0)
+	cr_sparks.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	cr_sparks.emission_rect_extents = Vector2(16.0, 11.0)
+	cr_sparks.emitting = true
+	cr_sparks.amount = 10
+	cr_sparks.lifetime = 0.36
+	cr_sparks.direction = Vector2(0.0, -1.0)
+	cr_sparks.spread = 120.0
+	cr_sparks.gravity = Vector2(0.0, 160.0)
+	cr_sparks.initial_velocity_min = 24.0
+	cr_sparks.initial_velocity_max = 68.0
+	cr_sparks.scale_amount_min = 1.6
+	cr_sparks.scale_amount_max = 2.8
+	cr_sparks.color = Color(1.0, 0.28, 0.30, 0.96)
+	crate_holder.add_child(cr_sparks)
 	var crarea := Area2D.new()
 	crarea.collision_layer = 4
 	crarea.collision_mask = 1
@@ -1267,11 +1263,13 @@ func _build_preboss_corridor_obstacles() -> void:
 	)
 	_approach_crates.append({"node": crate_holder, "origin_x": -470.0, "range": 28.0, "speed": 1.8})
 
-	# Pre-Boss Staging Checkpoint Sensor (x = -175)
-	_preboss_beacon = ColorRect.new()
-	_preboss_beacon.position = Vector2(-178.0, SIDE_FLOOR_Y - 36.0)
-	_preboss_beacon.size = Vector2(6.0, 36.0)
-	_preboss_beacon.color = Color(1.0, 0.35, 0.25, 0.85)
+	# Pre-Boss Staging Checkpoint Sensor (x = -175) rendered with energy conduit sprite
+	_preboss_beacon = Sprite2D.new()
+	_preboss_beacon.texture = cond_tex
+	_preboss_beacon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_preboss_beacon.scale = Vector2(0.56, 0.56)
+	_preboss_beacon.position = Vector2(-175.0, SIDE_FLOOR_Y - 27.0)
+	_preboss_beacon.modulate = Color(1.0, 0.45, 0.35, 0.92)
 	_approach_platform_root.add_child(_preboss_beacon)
 
 	var cp_area := Area2D.new()
@@ -1288,7 +1286,7 @@ func _build_preboss_corridor_obstacles() -> void:
 		if not _preboss_checkpoint_reached and b.is_in_group("player"):
 			_preboss_checkpoint_reached = true
 			if is_instance_valid(_preboss_beacon):
-				_preboss_beacon.color = Color(0.0, 0.96, 0.82, 0.95)
+				_preboss_beacon.modulate = Color(0.65, 1.0, 0.95, 1.0)
 			AudioManager.play_sfx("power_up", 0.1)
 			if hud:
 				hud.set_objective("CHECKPOINT AKTIF! LANGKAH KE JEMBATAN INTI DI KANAN!")

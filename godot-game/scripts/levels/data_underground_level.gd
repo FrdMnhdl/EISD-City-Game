@@ -470,24 +470,22 @@ func _build_runaway_train_stage() -> void:
 		tie.z_index = -4
 		add_child(tie)
 
-	# Heavy emergency steel track bumper stop at x = 890 (where diverted train crashes & halts!)
-	var bumper := ColorRect.new()
-	bumper.position = Vector2(886.0, FLOOR_Y - 38.0)
-	bumper.size = Vector2(18.0, 38.0)
-	bumper.color = Color(0.35, 0.4, 0.5, 1.0)
-	bumper.z_index = 1
-	add_child(bumper)
-	var b_stripe := ColorRect.new()
-	b_stripe.position = Vector2(886.0, FLOOR_Y - 34.0)
-	b_stripe.size = Vector2(18.0, 8.0)
-	b_stripe.color = Color(1.0, 0.58, 0.14, 1.0)
-	b_stripe.z_index = 1
-	add_child(b_stripe)
+	# Heavy emergency steel track bumper stop at x = 895 using industrial gate pillar sprite
+	var bumper_tex := load("res://assets/sprites/prop_laser_gate.png") as Texture2D
+	if bumper_tex:
+		var bumper_sp := Sprite2D.new()
+		bumper_sp.texture = bumper_tex
+		bumper_sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		bumper_sp.flip_h = true
+		bumper_sp.scale = Vector2(0.62, 0.62)
+		bumper_sp.position = Vector2(895.0, FLOOR_Y - 29.0)
+		bumper_sp.z_index = 1
+		add_child(bumper_sp)
 
-	# Track Switch Signal Lamp (flashes red -> flips cyan when Q4 diverts train!)
+	# Track Switch Signal Lamp mounted cleanly atop the bumper pillar (red -> cyan when Q4 diverts train!)
 	_track_switch_lamp = ColorRect.new()
-	_track_switch_lamp.position = Vector2(890.0, FLOOR_Y - 56.0)
-	_track_switch_lamp.size = Vector2(10.0, 14.0)
+	_track_switch_lamp.position = Vector2(891.0, FLOOR_Y - 62.0)
+	_track_switch_lamp.size = Vector2(8.0, 5.0)
 	_track_switch_lamp.color = Color(1.0, 0.2, 0.3, 1.0)
 	_track_switch_lamp.z_index = 2
 	add_child(_track_switch_lamp)
@@ -595,25 +593,26 @@ func _spawn_track_cargo_obstacle(pos: Vector2, w: float, h: float, move_range: f
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		sp.position = Vector2(0.0, -h * 0.5)
 		sp.scale = Vector2(w / 48.0, h / 36.0)
-		sp.modulate = Color(1.12, 0.72, 0.72, 1.0)
+		sp.modulate = Color(1.06, 0.88, 0.86, 1.0)
 		holder.add_child(sp)
 
-	# Red hazard aura + top warning bar + beacon clearly signals DO NOT TOUCH
-	var aura := ColorRect.new()
-	aura.position = Vector2(-w * 0.5 - 2.0, -h - 1.0)
-	aura.size = Vector2(w + 4.0, h + 1.0)
-	aura.color = Color(1.0, 0.14, 0.28, 0.16)
-	holder.add_child(aura)
-	var top_bar := ColorRect.new()
-	top_bar.position = Vector2(-w * 0.5, -h - 2.0)
-	top_bar.size = Vector2(w, 3.0)
-	top_bar.color = Color(1.0, 0.18, 0.30, 0.96)
-	holder.add_child(top_bar)
-	var beacon := ColorRect.new()
-	beacon.position = Vector2(-4.0, -h - 6.0)
-	beacon.size = Vector2(8.0, 4.0)
-	beacon.color = Color(1.0, 0.22, 0.30, 1.0)
-	holder.add_child(beacon)
+	# Organic overloaded red-orange electric sparks signal live hazard naturally without flat bars
+	var sparks := CPUParticles2D.new()
+	sparks.position = Vector2(0.0, -h * 0.58)
+	sparks.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	sparks.emission_rect_extents = Vector2(w * 0.42, h * 0.32)
+	sparks.emitting = true
+	sparks.amount = 10
+	sparks.lifetime = 0.36
+	sparks.direction = Vector2(0.0, -1.0)
+	sparks.spread = 120.0
+	sparks.gravity = Vector2(0.0, 160.0)
+	sparks.initial_velocity_min = 24.0
+	sparks.initial_velocity_max = 68.0
+	sparks.scale_amount_min = 1.6
+	sparks.scale_amount_max = 2.8
+	sparks.color = Color(1.0, 0.28, 0.30, 0.96)
+	holder.add_child(sparks)
 
 	var area := Area2D.new()
 	area.collision_layer = 4
@@ -1081,18 +1080,25 @@ func _spawn_stage3_collapsing_slab(top_left: Vector2, width: float) -> void:
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		sp.scale = Vector2(width / 96.0, 1.0)
 		sp.position = Vector2(0.0, -2.0)
-		sp.modulate = Color(1.06, 0.92, 0.72, 1.0)
 		vis.add_child(sp)
 
-	# Dashed amber-yellow top lip marks fragile/collapsing footing
-	var dash_count := maxi(3, int(width / 22.0))
-	var dash_step := width / float(dash_count)
-	for di in dash_count:
-		var dash := ColorRect.new()
-		dash.position = Vector2(di * dash_step + 2.0, -1.0)
-		dash.size = Vector2(maxf(6.0, dash_step - 7.0), 3.0)
-		dash.color = Color(1.0, 0.78, 0.14, 0.96)
-		vis.add_child(dash)
+	# Subtle crumbling dust trickle under cracked slab
+	var trickle := CPUParticles2D.new()
+	trickle.position = Vector2(width * 0.5, 18.0)
+	trickle.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	trickle.emission_rect_extents = Vector2(width * 0.22, 2.0)
+	trickle.emitting = true
+	trickle.amount = 4
+	trickle.lifetime = 0.85
+	trickle.direction = Vector2(0.0, 1.0)
+	trickle.spread = 18.0
+	trickle.gravity = Vector2(0.0, 160.0)
+	trickle.initial_velocity_min = 6.0
+	trickle.initial_velocity_max = 18.0
+	trickle.scale_amount_min = 1.6
+	trickle.scale_amount_max = 2.6
+	trickle.color = Color(0.92, 0.72, 0.48, 0.65)
+	vis.add_child(trickle)
 
 	var body := StaticBody2D.new()
 	body.collision_layer = 2
@@ -1279,25 +1285,26 @@ func _spawn_stage3_cargo_obstacle(pos: Vector2, w: float, h: float, move_range: 
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		sp.position = Vector2(0.0, -h * 0.5)
 		sp.scale = Vector2(w / 48.0, h / 36.0)
-		sp.modulate = Color(1.12, 0.72, 0.72, 1.0)
+		sp.modulate = Color(1.06, 0.88, 0.86, 1.0)
 		holder.add_child(sp)
 
-	# Red hazard aura + top warning bar + beacon clearly signals DO NOT TOUCH
-	var aura := ColorRect.new()
-	aura.position = Vector2(-w * 0.5 - 2.0, -h - 1.0)
-	aura.size = Vector2(w + 4.0, h + 1.0)
-	aura.color = Color(1.0, 0.14, 0.28, 0.16)
-	holder.add_child(aura)
-	var top_bar := ColorRect.new()
-	top_bar.position = Vector2(-w * 0.5, -h - 2.0)
-	top_bar.size = Vector2(w, 3.0)
-	top_bar.color = Color(1.0, 0.18, 0.30, 0.96)
-	holder.add_child(top_bar)
-	var beacon := ColorRect.new()
-	beacon.position = Vector2(-4.0, -h - 6.0)
-	beacon.size = Vector2(8.0, 4.0)
-	beacon.color = Color(1.0, 0.22, 0.30, 1.0)
-	holder.add_child(beacon)
+	# Organic overloaded red-orange electric sparks signal live hazard naturally without flat bars
+	var sparks := CPUParticles2D.new()
+	sparks.position = Vector2(0.0, -h * 0.58)
+	sparks.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	sparks.emission_rect_extents = Vector2(w * 0.42, h * 0.32)
+	sparks.emitting = true
+	sparks.amount = 10
+	sparks.lifetime = 0.36
+	sparks.direction = Vector2(0.0, -1.0)
+	sparks.spread = 120.0
+	sparks.gravity = Vector2(0.0, 160.0)
+	sparks.initial_velocity_min = 24.0
+	sparks.initial_velocity_max = 68.0
+	sparks.scale_amount_min = 1.6
+	sparks.scale_amount_max = 2.8
+	sparks.color = Color(1.0, 0.28, 0.30, 0.96)
+	holder.add_child(sparks)
 
 	var area := Area2D.new()
 	area.collision_layer = 4
@@ -1339,26 +1346,33 @@ func _spawn_hall_collapsing_platform(top_left: Vector2, width: float) -> void:
 	var vis := Node2D.new()
 	holder.add_child(vis)
 
-	var plat_tex := load("res://assets/sprites/bridge_hover_platform.png") as Texture2D
+	var plat_tex := load("res://assets/sprites/bridge_slab_cracked.png") as Texture2D
 	if plat_tex:
 		var sp := Sprite2D.new()
 		sp.texture = plat_tex
 		sp.centered = false
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		sp.scale = Vector2(width / 96.0, 0.85)
-		sp.position = Vector2(0.0, -1.0)
-		sp.modulate = Color(1.12, 0.84, 0.48, 1.0)
+		sp.scale = Vector2(width / 96.0, 0.78)
+		sp.position = Vector2(0.0, -2.0)
 		vis.add_child(sp)
 
-	# Dashed amber-yellow lip distinguishes collapsing dodge platforms from permanent cyan hover platforms
-	var dash_count := maxi(3, int(width / 22.0))
-	var dash_step := width / float(dash_count)
-	for di in dash_count:
-		var dash := ColorRect.new()
-		dash.position = Vector2(di * dash_step + 2.0, -1.0)
-		dash.size = Vector2(maxf(6.0, dash_step - 7.0), 3.0)
-		dash.color = Color(1.0, 0.78, 0.14, 0.96)
-		vis.add_child(dash)
+	# Subtle crumbling dust trickle naturally distinguishes collapsing platform from solid hover platform
+	var trickle := CPUParticles2D.new()
+	trickle.position = Vector2(width * 0.5, 16.0)
+	trickle.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	trickle.emission_rect_extents = Vector2(width * 0.22, 2.0)
+	trickle.emitting = true
+	trickle.amount = 4
+	trickle.lifetime = 0.85
+	trickle.direction = Vector2(0.0, 1.0)
+	trickle.spread = 18.0
+	trickle.gravity = Vector2(0.0, 160.0)
+	trickle.initial_velocity_min = 6.0
+	trickle.initial_velocity_max = 18.0
+	trickle.scale_amount_min = 1.6
+	trickle.scale_amount_max = 2.6
+	trickle.color = Color(0.92, 0.72, 0.48, 0.65)
+	vis.add_child(trickle)
 
 	var body := StaticBody2D.new()
 	body.collision_layer = 2
@@ -1946,17 +1960,28 @@ func _spawn_elevator_falling_crate(world_x: float) -> void:
 	crate.z_index = 7
 	add_child(crate)
 
-	var box := ColorRect.new()
-	box.position = Vector2(-18.0, -18.0)
-	box.size = Vector2(36.0, 36.0)
-	box.color = Color(0.32, 0.38, 0.48, 1.0)
-	crate.add_child(box)
+	var crate_tex := load("res://assets/sprites/prop_cargo_crate.png") as Texture2D
+	if crate_tex:
+		var sp := Sprite2D.new()
+		sp.texture = crate_tex
+		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sp.scale = Vector2(38.0 / 48.0, 32.0 / 36.0)
+		sp.modulate = Color(1.06, 0.88, 0.86, 1.0)
+		crate.add_child(sp)
 
-	var stripe := ColorRect.new()
-	stripe.position = Vector2(-16.0, -4.0)
-	stripe.size = Vector2(32.0, 8.0)
-	stripe.color = Color(1.0, 0.6, 0.14, 1.0)
-	crate.add_child(stripe)
+	var fall_sparks := CPUParticles2D.new()
+	fall_sparks.emitting = true
+	fall_sparks.amount = 10
+	fall_sparks.lifetime = 0.35
+	fall_sparks.direction = Vector2(0.0, -1.0)
+	fall_sparks.spread = 55.0
+	fall_sparks.gravity = Vector2(0.0, 80.0)
+	fall_sparks.initial_velocity_min = 18.0
+	fall_sparks.initial_velocity_max = 55.0
+	fall_sparks.scale_amount_min = 1.6
+	fall_sparks.scale_amount_max = 2.8
+	fall_sparks.color = Color(1.0, 0.32, 0.28, 0.95)
+	crate.add_child(fall_sparks)
 
 	var area := Area2D.new()
 	area.collision_layer = 4

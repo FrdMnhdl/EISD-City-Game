@@ -671,18 +671,25 @@ func _spawn_collapsing_slab(top_left: Vector2, width: float) -> void:
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		sp.scale = Vector2(width / 96.0, 1.0)
 		sp.position = Vector2(0.0, -2.0)
-		sp.modulate = Color(1.06, 0.92, 0.72, 1.0)
 		visual.add_child(sp)
 
-	# Dashed amber-yellow top-edge clearly signals fragile/collapsing footing
-	var dash_count := maxi(3, int(width / 22.0))
-	var dash_step := width / float(dash_count)
-	for di in dash_count:
-		var dash := ColorRect.new()
-		dash.position = Vector2(di * dash_step + 2.0, -1.0)
-		dash.size = Vector2(maxf(6.0, dash_step - 7.0), 3.0)
-		dash.color = Color(1.0, 0.78, 0.14, 0.96)
-		visual.add_child(dash)
+	# Subtle crumbling pebble/dust trickle under crack signals fragile footing naturally
+	var trickle := CPUParticles2D.new()
+	trickle.position = Vector2(width * 0.5, 18.0)
+	trickle.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	trickle.emission_rect_extents = Vector2(width * 0.22, 2.0)
+	trickle.emitting = true
+	trickle.amount = 4
+	trickle.lifetime = 0.85
+	trickle.direction = Vector2(0.0, 1.0)
+	trickle.spread = 18.0
+	trickle.gravity = Vector2(0.0, 160.0)
+	trickle.initial_velocity_min = 6.0
+	trickle.initial_velocity_max = 18.0
+	trickle.scale_amount_min = 1.6
+	trickle.scale_amount_max = 2.6
+	trickle.color = Color(0.92, 0.72, 0.48, 0.65)
+	visual.add_child(trickle)
 
 	var dust := CPUParticles2D.new()
 	dust.position = Vector2(width * 0.5, 16.0)

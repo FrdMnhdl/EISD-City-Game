@@ -491,11 +491,11 @@ export const MainMenuPage: React.FC = () => {
               </div>
               <div className="legend-item">
                 <span className="legend-bar legend-fragile" />
-                <span><strong>Kuning Putus-Putus:</strong> Pijakan rapuh (cepat runtuh)</span>
+                <span><strong>Lempengan Retak:</strong> Pijakan rapuh (cepat runtuh)</span>
               </div>
               <div className="legend-item">
                 <span className="legend-bar legend-danger" />
-                <span><strong>Merah Menyala:</strong> Bahaya (jangan disentuh)</span>
+                <span><strong>Percikan / Laser Merah:</strong> Bahaya (jangan disentuh)</span>
               </div>
               <div className="legend-item">
                 <span className="legend-bar legend-goal" />
