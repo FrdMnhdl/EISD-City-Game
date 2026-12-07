@@ -1496,12 +1496,12 @@ func _on_quiz_wrong(question_id: String, _selected_option_id: String) -> void:
 
 
 func _on_quiz_timeout(question_id: String) -> void:
-	if question_id == ACT1_QUIZ_ID:
-		_trigger_act1_capture()
-	elif question_id == ACT2_QUIZ_ID or question_id == ACT3_QUIZ_ID:
-		if hud:
-			hud.set_gameplay_controls_allowed(true)
-		_player.position.x -= 44.0
+	if question_id == ACT1_QUIZ_ID and _current_act == 1:
+		call_deferred("_run_act1_building_crush_sequence")
+	elif question_id == ACT2_QUIZ_ID and not _act2_solved:
+		call_deferred("_run_act2_bridge_repair_sequence")
+	elif question_id == ACT3_QUIZ_ID and not _act3_solved:
+		call_deferred("_run_act3_control_door_and_elevator")
 
 
 func _on_quiz_correct(question_id: String, _consequence_key: String) -> void:

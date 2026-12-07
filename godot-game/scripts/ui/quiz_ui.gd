@@ -276,7 +276,7 @@ func get_remaining_time() -> float:
 
 
 func _on_option_selected(option_id: String) -> void:
-	if not _is_open or _input_locked or _solved:
+	if not _is_open or _input_locked or _solved or _wrong_marked_ids.has(option_id):
 		return
 	# Anti double-click: kunci input singkat setiap kali peserta mengirim jawaban.
 	_input_locked = true
@@ -301,6 +301,8 @@ func _on_option_selected(option_id: String) -> void:
 	else:
 		_wrong_marked_ids[option_id] = true
 		if btn:
+			btn.disabled = true
+			btn.mouse_default_cursor_shape = Control.CURSOR_ARROW
 			_apply_option_style(btn, "wrong")
 		_feedback_label.text = str(res.get("feedback_text", "Jawaban salah! -50 poin."))
 		_feedback_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.4))
@@ -356,10 +358,22 @@ func _process(delta: float) -> void:
 	_timer_bar.value = _time_left
 	_update_timer_visuals()
 	if _time_left <= 0.0:
+		_solved = true
+		_input_locked = true
 		var qid := _current_question_id
 		ScoreManager.record_timeout(qid)
-		close_quiz()
-		quiz_timed_out.emit(qid)
+		_feedback_label.text = "Waktu habis! Pertanyaan gugur (+0 poin)."
+		_feedback_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.32))
+		AudioManager.play_sfx("quiz_wrong", 0.0)
+		call_deferred("_finish_timeout", qid)
+
+
+func _finish_timeout(qid: String) -> void:
+	await get_tree().create_timer(0.85).timeout
+	if not is_inside_tree():
+		return
+	close_quiz()
+	quiz_timed_out.emit(qid)
 
 
 func _update_timer_visuals() -> void:
@@ -409,3 +423,4 @@ func _apply_option_style(btn: Button, state: String) -> void:
 	btn.add_theme_color_override("font_color", txt_col)
 	btn.add_theme_color_override("font_hover_color", txt_col)
 	btn.add_theme_color_override("font_pressed_color", txt_col)
+	btn.add_theme_color_override("font_disabled_color", Color(0.88, 0.56, 0.62) if state == "wrong" else txt_col)

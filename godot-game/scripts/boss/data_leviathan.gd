@@ -256,21 +256,21 @@ func execute_digital_wave() -> void:
 	AudioManager.play_sfx("laser_warn", -0.05)
 	_set_state_texture("idle")
 
-	# Clear horizontal floor warning strips so player sees side-sweeping wave is coming!
+	# Clear horizontal floor warning strips in RED so player immediately recognizes danger!
 	var lane_l := ColorRect.new()
 	lane_l.position = Vector2(-380.0, 124.0)
 	lane_l.size = Vector2(340.0, 6.0)
-	lane_l.color = Color(0.15, 0.96, 0.88, 0.52)
+	lane_l.color = Color(1.0, 0.18, 0.28, 0.72)
 	_attack_layer.add_child(lane_l)
 
 	var lane_r := ColorRect.new()
 	lane_r.position = Vector2(40.0, 124.0)
 	lane_r.size = Vector2(340.0, 6.0)
-	lane_r.color = Color(0.15, 0.96, 0.88, 0.52)
+	lane_r.color = Color(1.0, 0.18, 0.28, 0.72)
 	_attack_layer.add_child(lane_r)
 
 	var glow_tw := create_tween().set_parallel(true)
-	glow_tw.tween_property(_body_sprite, "modulate", Color(0.45, 1.0, 0.95, 1.0), 0.55)
+	glow_tw.tween_property(_body_sprite, "modulate", Color(1.0, 0.45, 0.42, 1.0), 0.55)
 	glow_tw.tween_property(_body_sprite, "position", _body_rest + Vector2(0.0, 14.0), 0.55)
 	await get_tree().create_timer(0.82).timeout
 	if not is_inside_tree() or not is_attacking:
@@ -343,7 +343,7 @@ func execute_cyber_barrage(target_world_x: float) -> void:
 		bolt.flip_v = true
 		bolt.position = Vector2(ox, 42.0)
 		bolt.scale = Vector2(0.56, 1.18)
-		bolt.modulate = Color(0.85, 1.0, 1.0, 0.96)
+		bolt.modulate = Color(1.0, 0.48, 0.38, 0.96)
 		_attack_layer.add_child(bolt)
 
 		var hurt := _spawn_hurt_area(Vector2(ox, 88.0), Vector2(30.0, 84.0), "Data Bolt Barrage")

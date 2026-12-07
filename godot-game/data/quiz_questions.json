@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "language": "id",
   "total_questions": 9,
   "max_score": 900,
@@ -14,22 +14,22 @@
       "options": [
         {
           "id": "A",
-          "text": "Semua kode harus ditulis oleh AI"
+          "text": "Kode program harus mengikuti standar penulisan yang sama di setiap proyek."
         },
         {
           "id": "B",
-          "text": "Kode yang sama bisa jalan atau error, tergantung konteksnya, misalnya isi database"
+          "text": "Kode program perlu dipahami berdasarkan bahasa pemrograman yang digunakan."
         },
         {
           "id": "C",
-          "text": "Setiap baris kode wajib diberi komentar"
+          "text": "Perilaku kode dapat berbeda bergantung pada kondisi lingkungan dan data yang digunakan."
         },
         {
           "id": "D",
-          "text": "Kode cuma boleh dijalankan di satu laptop"
+          "text": "Kode program harus diuji menggunakan beberapa perangkat sebelum dijalankan."
         }
       ],
-      "correct_option": "B",
+      "correct_option": "C",
       "score_correct": 100,
       "score_wrong": -50,
       "consequence_key": "restore_security_gate_1"
@@ -39,26 +39,26 @@
       "order": 2,
       "area": "neon_district",
       "area_label": "Neon District",
-      "question": "Dalam pola MVC, bagian mana yang menampilkan halaman ke user?",
+      "question": "Dalam pola MVC, bagian mana yang bertanggung jawab menampilkan halaman kepada pengguna?",
       "options": [
         {
           "id": "A",
-          "text": "Model"
+          "text": "View, yang mengatur bagaimana informasi disajikan kepada pengguna."
         },
         {
           "id": "B",
-          "text": "Controller"
+          "text": "Model, yang mengelola data dan aturan bisnis aplikasi."
         },
         {
           "id": "C",
-          "text": "Route"
+          "text": "Controller, yang menerima request dan mengatur alur pemrosesan."
         },
         {
           "id": "D",
-          "text": "View"
+          "text": "Route, yang menentukan alamat dan tujuan request aplikasi."
         }
       ],
-      "correct_option": "D",
+      "correct_option": "A",
       "score_correct": 100,
       "score_wrong": -50,
       "consequence_key": "activate_city_display_network"
@@ -68,26 +68,26 @@
       "order": 3,
       "area": "neon_district",
       "area_label": "Neon District",
-      "question": "Aplikasi Laravel error. Di mana kita bisa membaca pesan error lengkapnya?",
+      "question": "Ketika aplikasi Laravel mengalami error, langkah yang paling tepat untuk mengetahui detail penyebabnya adalah?",
       "options": [
         {
           "id": "A",
-          "text": "File laravel.log di folder storage/logs"
+          "text": "Memeriksa file konfigurasi pada folder config."
         },
         {
           "id": "B",
-          "text": "File routes/web.php"
+          "text": "Memeriksa definisi endpoint pada routes/web.php."
         },
         {
           "id": "C",
-          "text": "Folder public"
+          "text": "Memeriksa file tampilan pada resources/views."
         },
         {
           "id": "D",
-          "text": "Folder resources/views"
+          "text": "Membaca catatan error pada folder storage/logs."
         }
       ],
-      "correct_option": "A",
+      "correct_option": "D",
       "score_correct": 100,
       "score_wrong": -50,
       "consequence_key": "unlock_underground_access"
@@ -97,23 +97,23 @@
       "order": 4,
       "area": "data_underground",
       "area_label": "Data Underground",
-      "question": "MCP (Model Context Protocol) itu apa?",
+      "question": "Apa fungsi utama Model Context Protocol (MCP) dalam pengembangan aplikasi berbasis AI?",
       "options": [
         {
           "id": "A",
-          "text": "Bahasa pemrograman baru untuk AI"
+          "text": "Menyediakan format khusus untuk melatih model AI menggunakan data proyek."
         },
         {
           "id": "B",
-          "text": "Aturan standar supaya asisten AI bisa memakai alat dari luar, seperti membaca log dan database"
+          "text": "Menstandarkan cara aplikasi AI terhubung dengan sumber data dan alat eksternal."
         },
         {
           "id": "C",
-          "text": "Nama database bawaan Laravel"
+          "text": "Mengatur komunikasi antara Model, Controller, dan View dalam aplikasi."
         },
         {
           "id": "D",
-          "text": "Aplikasi untuk membuat tampilan web"
+          "text": "Menggantikan API agar aplikasi tidak memerlukan integrasi pihak ketiga."
         }
       ],
       "correct_option": "B",
@@ -126,23 +126,23 @@
       "order": 5,
       "area": "data_underground",
       "area_label": "Data Underground",
-      "question": "Kenapa AI sebaiknya dijalankan dengan mode read-only (baca saja) saat membantu debugging?",
+      "question": "Mengapa penggunaan mode read-only disarankan ketika AI membantu proses debugging?",
       "options": [
         {
           "id": "A",
-          "text": "Supaya AI menjawab lebih cepat"
+          "text": "Membatasi AI agar hanya dapat mengakses file konfigurasi aplikasi."
         },
         {
           "id": "B",
-          "text": "Supaya AI nggak perlu internet"
+          "text": "Memastikan AI dapat menjalankan seluruh perintah tanpa persetujuan developer."
         },
         {
           "id": "C",
-          "text": "Supaya AI bisa membaca bukti tanpa mengubah file proyek"
+          "text": "Memungkinkan AI memeriksa kondisi proyek tanpa mengubah file atau data."
         },
         {
           "id": "D",
-          "text": "Supaya AI bisa menghapus file yang error"
+          "text": "Mempercepat proses analisis dengan mengurangi jumlah file yang dibaca."
         }
       ],
       "correct_option": "C",
@@ -155,23 +155,23 @@
       "order": 6,
       "area": "data_underground",
       "area_label": "Data Underground",
-      "question": "AI nggak tahu isi database di laptop kamu. Supaya jawabannya cocok dengan proyekmu, apa yang perlu dilakukan?",
+      "question": "AI memberikan solusi yang tidak sesuai dengan kondisi proyek Laravel yang sedang dikerjakan. Apa tindakan yang paling tepat?",
       "options": [
         {
           "id": "A",
-          "text": "Kasih AI konteks dari proyek, misalnya log dan struktur tabel"
+          "text": "Memberikan informasi relevan seperti struktur proyek, log error, dan skema database."
         },
         {
           "id": "B",
-          "text": "Tanya pertanyaan yang sama berkali-kali"
+          "text": "Mengganti model AI dengan model yang memiliki ukuran parameter lebih besar."
         },
         {
           "id": "C",
-          "text": "Pakai kalimat yang lebih panjang"
+          "text": "Mengulangi prompt dengan instruksi yang sama agar hasilnya lebih konsisten."
         },
         {
           "id": "D",
-          "text": "Nggak perlu apa-apa, AI pasti sudah tahu"
+          "text": "Meminta AI membuat ulang struktur proyek berdasarkan praktik pengembangan umum."
         }
       ],
       "correct_option": "A",
@@ -184,23 +184,23 @@
       "order": 7,
       "area": "system_core",
       "area_label": "System Core",
-      "question": "AI memberi jawaban yang terdengar yakin, tapi ternyata nama kolomnya cuma tebakan. Ini disebut apa?",
+      "question": "AI menyarankan penggunaan kolom `user_status`, padahal kolom tersebut tidak ditemukan dalam skema database. Fenomena ini paling tepat disebut?",
       "options": [
         {
           "id": "A",
-          "text": "Bug"
+          "text": "Inconsistency, karena terdapat perbedaan antara struktur kode dan database."
         },
         {
           "id": "B",
-          "text": "Validasi"
+          "text": "Regression, karena perubahan kode menyebabkan fungsi sebelumnya tidak berjalan."
         },
         {
           "id": "C",
-          "text": "Migration"
+          "text": "Validation error, karena data yang dikirim tidak memenuhi aturan aplikasi."
         },
         {
           "id": "D",
-          "text": "Halusinasi"
+          "text": "Halusinasi, karena AI menghasilkan informasi yang tidak didukung oleh fakta."
         }
       ],
       "correct_option": "D",
@@ -213,23 +213,23 @@
       "order": 8,
       "area": "system_core",
       "area_label": "System Core",
-      "question": "Hasil php artisan migrate:status menunjukkan sebuah migration berstatus Pending. Artinya apa?",
+      "question": "Ketika menjalankan `php artisan migrate:status`, sebuah migration menunjukkan status Pending. Apa maknanya?",
       "options": [
         {
           "id": "A",
-          "text": "Migration itu sudah dijalankan"
+          "text": "Migration sudah tercatat, tetapi belum memiliki tabel yang sesuai."
         },
         {
           "id": "B",
-          "text": "Migration itu belum dijalankan di database yang sedang dipakai"
+          "text": "Migration belum dieksekusi pada database yang sedang digunakan."
         },
         {
           "id": "C",
-          "text": "Migration itu rusak dan harus dihapus"
+          "text": "Migration mengalami konflik dengan perubahan pada migration lain."
         },
         {
           "id": "D",
-          "text": "Database sedang mati"
+          "text": "Migration sudah dijalankan, tetapi belum tercatat dalam riwayat."
         }
       ],
       "correct_option": "B",
@@ -242,23 +242,23 @@
       "order": 9,
       "area": "system_core",
       "area_label": "System Core",
-      "question": "Kamu sudah menjalankan saran dari AI dan layar menampilkan pesan \"berhasil\". Cara paling tepat memastikan datanya benar-benar tersimpan?",
+      "question": "Setelah menjalankan fitur penyimpanan, aplikasi menampilkan notifikasi \"Data berhasil disimpan\". Bagaimana cara memastikan operasi tersebut benar-benar berhasil?",
       "options": [
         {
           "id": "A",
-          "text": "Percaya saja pada pesan di layar"
+          "text": "Memastikan halaman menampilkan data terbaru setelah dimuat ulang."
         },
         {
           "id": "B",
-          "text": "Tanya AI apakah sudah berhasil"
+          "text": "Memeriksa apakah request penyimpanan mendapatkan HTTP status 200."
         },
         {
           "id": "C",
-          "text": "Cek langsung isi tabelnya di database"
+          "text": "Memeriksa record pada tabel database yang digunakan aplikasi."
         },
         {
           "id": "D",
-          "text": "Restart laptop"
+          "text": "Memastikan tidak ada pesan error pada console browser."
         }
       ],
       "correct_option": "C",

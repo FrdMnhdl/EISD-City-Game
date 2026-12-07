@@ -41,9 +41,9 @@ func run_all() -> void:
 func test_all_nine_official_questions(qm: Node) -> void:
 	assert_eq(qm.call("get_total_questions"), 9, "total_questions_9")
 	var answer_key := [
-		["neon_q01", "B"],
-		["neon_q02", "D"],
-		["neon_q03", "A"],
+		["neon_q01", "C"],
+		["neon_q02", "A"],
+		["neon_q03", "D"],
 		["under_q04", "B"],
 		["under_q05", "C"],
 		["under_q06", "A"],
@@ -73,7 +73,7 @@ func test_full_scoring_and_first_try_tiebreak(qm: Node, sm: Node, gs: Node) -> v
 
 	# Perfect 9/9 run -> 900 score, 9 correct, 0 wrong, 9 first_try_correct
 	var keys := [
-		["neon_q01", "B"], ["neon_q02", "D"], ["neon_q03", "A"],
+		["neon_q01", "C"], ["neon_q02", "A"], ["neon_q03", "D"],
 		["under_q04", "B"], ["under_q05", "C"], ["under_q06", "A"],
 		["core_q07", "D"], ["core_q08", "B"], ["core_q09", "C"],
 	]
@@ -103,9 +103,9 @@ func test_full_scoring_and_first_try_tiebreak(qm: Node, sm: Node, gs: Node) -> v
 	assert_eq(int(sm.call("compute_speed_points", 0.5)), 75, "speed_score_half")
 	assert_eq(int(sm.call("compute_speed_points", 0.0)), 50, "speed_score_min")
 	gs.call("start_new_session", "SpeedTester", "eisd-test-speed-01")
-	var mid_res: Dictionary = qm.call("validate_answer", "neon_q01", "B", 0.5)
+	var mid_res: Dictionary = qm.call("validate_answer", "neon_q01", "C", 0.5)
 	assert_eq(int(mid_res["score_delta"]), 75, "validate_half_time_75")
-	var bad_res: Dictionary = qm.call("validate_answer", "neon_q02", "A", 1.0)
+	var bad_res: Dictionary = qm.call("validate_answer", "neon_q02", "B", 1.0)
 	assert_eq(int(bad_res["score_delta"]), -50, "validate_wrong_penalty_50")
 	assert_eq(int(sm.get("total_score")), 25, "speed_net_score_25")
 	sm.call("reset")
@@ -247,6 +247,18 @@ func test_mobile_touch_hud_autodetect(gs: Node) -> void:
 	qui.call("_process", 2.1)
 	assert_true(not bool((qui.get("_prep_box") as Control).visible), "quiz_prep_countdown_hidden_after_3s")
 	assert_true(bool((qui.get("_question_label") as Control).visible), "quiz_question_revealed_after_3s")
+	# Verify wrong option becomes disabled and cannot be clicked again
+	var sm_ref := root.get_node("/root/ScoreManager")
+	sm_ref.call("reset")
+	qui.call("_on_option_selected", "A")
+	var opt_btns: Dictionary = qui.get("_option_buttons")
+	var btn_a := opt_btns.get("A") as Button
+	assert_true(btn_a != null and btn_a.disabled, "wrong_option_button_disabled")
+	var wrongs_after_first := int(sm_ref.get("wrong_answers"))
+	qui.set("_input_locked", false)
+	qui.call("_on_option_selected", "A")
+	assert_eq(int(sm_ref.get("wrong_answers")), wrongs_after_first, "wrong_option_cannot_reclick")
+	sm_ref.call("reset")
 	qui.call("close_quiz")
 	qui.queue_free()
 

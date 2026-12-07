@@ -2257,12 +2257,10 @@ func _run_leviathan_defeat_climax() -> void:
 
 
 func _on_quiz_timeout(question_id: String) -> void:
-	if not _solved.has(question_id):
+	if not _solved.has(question_id) or bool(_solved.get(question_id, false)):
 		return
-	_active_question = ""
-	if hud:
-		hud.set_gameplay_controls_allowed(true)
-	_player.position.x -= 44.0
+	# Waktu habis -> pertanyaan gugur (+0 poin) dan langsung lanjut ke tahap berikutnya
+	_on_quiz_correct(question_id, "timeout_forfeit")
 
 
 func _on_exit_entered(body: Node2D) -> void:

@@ -312,9 +312,9 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 		# Platforms: Left Catwalk (14..162) [32px abyss gap] Center Bridge (194..446) [32px abyss gap] Right Catwalk (478..626)
 		var left_x: float = 14.0
 		var left_w: float = 166.0 if is_initial_walkin else 148.0
-		_build_industrial_platform(_platforms_container, Vector2(left_x, SIDE_FLOOR_Y), left_w, false, Color(0.32, 0.36, 0.44, 1.0))
-		_build_industrial_platform(_platforms_container, Vector2(194.0, CENTER_FLOOR_Y), 252.0, true, Color(0.34, 0.38, 0.46, 1.0))
-		_build_industrial_platform(_platforms_container, Vector2(478.0, SIDE_FLOOR_Y), 148.0, false, Color(0.32, 0.36, 0.44, 1.0))
+		_build_industrial_platform(_platforms_container, Vector2(left_x, SIDE_FLOOR_Y), left_w, false, Color(0.32, 0.36, 0.44, 1.0), false)
+		_build_industrial_platform(_platforms_container, Vector2(194.0, CENTER_FLOOR_Y), 252.0, true, Color(0.34, 0.38, 0.46, 1.0), false)
+		_build_industrial_platform(_platforms_container, Vector2(478.0, SIDE_FLOOR_Y), 148.0, false, Color(0.32, 0.36, 0.44, 1.0), false)
 		_active_console_spots = [
 			Vector2(88.0, SIDE_FLOOR_Y),
 			Vector2(552.0, SIDE_FLOOR_Y),
@@ -363,10 +363,10 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 		_env_container.add_child(storm_rain)
 
 		# 4 Outdoor Sky-Bridge Rooftop Decks with open storm abyss between every deck!
-		_build_industrial_platform(_platforms_container, Vector2(18.0, 264.0), 124.0, false, Color(0.28, 0.34, 0.46, 1.0))
-		_build_industrial_platform(_platforms_container, Vector2(186.0, 298.0), 112.0, true, Color(0.32, 0.36, 0.48, 1.0))
-		_build_industrial_platform(_platforms_container, Vector2(342.0, 298.0), 112.0, true, Color(0.32, 0.36, 0.48, 1.0))
-		_build_industrial_platform(_platforms_container, Vector2(498.0, 264.0), 124.0, false, Color(0.28, 0.34, 0.46, 1.0))
+		_build_industrial_platform(_platforms_container, Vector2(18.0, 264.0), 124.0, false, Color(0.28, 0.34, 0.46, 1.0), false)
+		_build_industrial_platform(_platforms_container, Vector2(186.0, 298.0), 112.0, true, Color(0.32, 0.36, 0.48, 1.0), false)
+		_build_industrial_platform(_platforms_container, Vector2(342.0, 298.0), 112.0, true, Color(0.32, 0.36, 0.48, 1.0), false)
+		_build_industrial_platform(_platforms_container, Vector2(498.0, 264.0), 124.0, false, Color(0.28, 0.34, 0.46, 1.0), false)
 		_active_console_spots = [
 			Vector2(80.0, 264.0),
 			Vector2(560.0, 264.0),
@@ -408,11 +408,11 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 		_env_container.add_child(embers)
 
 		# 5 Shattered High-Altitude Islands (every gap 28..50px -> tense yet 100% fair!)
-		_build_industrial_platform(_platforms_container, Vector2(20.0, 256.0), 104.0, false, Color(0.36, 0.22, 0.3, 1.0))
-		_build_industrial_platform(_platforms_container, Vector2(174.0, 292.0), 78.0, false, Color(0.38, 0.24, 0.32, 1.0))
-		_build_industrial_platform(_platforms_container, Vector2(280.0, 308.0), 80.0, true, Color(0.42, 0.24, 0.3, 1.0))
-		_build_industrial_platform(_platforms_container, Vector2(388.0, 292.0), 78.0, false, Color(0.38, 0.24, 0.32, 1.0))
-		_build_industrial_platform(_platforms_container, Vector2(516.0, 256.0), 104.0, false, Color(0.36, 0.22, 0.3, 1.0))
+		_build_industrial_platform(_platforms_container, Vector2(20.0, 256.0), 104.0, false, Color(0.36, 0.22, 0.3, 1.0), false)
+		_build_industrial_platform(_platforms_container, Vector2(174.0, 292.0), 78.0, false, Color(0.38, 0.24, 0.32, 1.0), false)
+		_build_industrial_platform(_platforms_container, Vector2(280.0, 308.0), 80.0, true, Color(0.42, 0.24, 0.3, 1.0), false)
+		_build_industrial_platform(_platforms_container, Vector2(388.0, 292.0), 78.0, false, Color(0.38, 0.24, 0.32, 1.0), false)
+		_build_industrial_platform(_platforms_container, Vector2(516.0, 256.0), 104.0, false, Color(0.36, 0.22, 0.3, 1.0), false)
 		_active_console_spots = [
 			Vector2(72.0, 256.0),
 			Vector2(568.0, 256.0),
@@ -420,7 +420,7 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 		]
 
 
-func _build_industrial_platform(parent_node: Node2D, top_left: Vector2, width: float, is_central_hazard: bool, _deck_color: Color) -> void:
+func _build_industrial_platform(parent_node: Node2D, top_left: Vector2, width: float, is_central_hazard: bool, _deck_color: Color, show_top_lip: bool = true) -> void:
 	var holder := Node2D.new()
 	holder.position = top_left
 	holder.z_index = 1
@@ -456,12 +456,13 @@ func _build_industrial_platform(parent_node: Node2D, top_left: Vector2, width: f
 		deck.color = _deck_color
 		holder.add_child(deck)
 
-	# Crisp walkable top-edge highlight so arena decks pop cleanly against boss & backdrop
-	var top_lip := ColorRect.new()
-	top_lip.position = Vector2(0.0, 0.0)
-	top_lip.size = Vector2(width, 2.5)
-	top_lip.color = Color(0.32, 0.98, 1.0, 0.92)
-	holder.add_child(top_lip)
+	# Crisp walkable top-edge highlight on pre-boss corridor; disabled in final boss arena so attacks stay clean
+	if show_top_lip:
+		var top_lip := ColorRect.new()
+		top_lip.position = Vector2(0.0, 0.0)
+		top_lip.size = Vector2(width, 2.5)
+		top_lip.color = Color(0.32, 0.98, 1.0, 0.92)
+		holder.add_child(top_lip)
 
 	var body := StaticBody2D.new()
 	body.collision_layer = 2
@@ -917,14 +918,8 @@ func _on_quiz_wrong(question_id: String, _selected: String) -> void:
 func _on_quiz_timeout(question_id: String) -> void:
 	if _phase_index >= QUESTIONS.size() or question_id != QUESTIONS[_phase_index]:
 		return
-	if hud:
-		hud.set_gameplay_controls_allowed(true)
-	_console_node.visible = false
-	_console_ready = false
-	_required_waves = 2
-	_attacks_survived_in_phase = 0
-	_boss.call("set_overheated_visual", false)
-	_attack_cooldown = 0.25
+	# Waktu habis -> pertanyaan gugur (+0 poin) dan langsung lanjut ke fase bos berikutnya
+	_on_quiz_correct(question_id, "timeout_forfeit")
 
 
 func _on_quiz_correct(question_id: String, _consequence: String) -> void:

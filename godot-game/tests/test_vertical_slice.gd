@@ -37,9 +37,9 @@ func run_all() -> void:
 func test_quiz_data(qm: Node) -> void:
 	assert_eq(qm.call("get_total_questions"), 9, "exact_9_questions")
 	var expected_keys := {
-		"neon_q01": "B",
-		"neon_q02": "D",
-		"neon_q03": "A",
+		"neon_q01": "C",
+		"neon_q02": "A",
+		"neon_q03": "D",
 		"under_q04": "B",
 		"under_q05": "C",
 		"under_q06": "A",
@@ -59,7 +59,7 @@ func test_quiz_data(qm: Node) -> void:
 	var q9: Dictionary = qm.call("get_question_public", "core_q09")
 	assert_eq(
 		str(q9["question"]),
-		"Kamu sudah menjalankan saran dari AI dan layar menampilkan pesan \"berhasil\". Cara paling tepat memastikan datanya benar-benar tersimpan?",
+		"Setelah menjalankan fitur penyimpanan, aplikasi menampilkan notifikasi \"Data berhasil disimpan\". Bagaimana cara memastikan operasi tersebut benar-benar berhasil?",
 		"exact_q9_wording"
 	)
 
@@ -74,13 +74,13 @@ func test_scoring_rules(qm: Node, sm: Node) -> void:
 	assert_eq(sm.get("wrong_answers"), 1, "wrong_count_1")
 	assert_eq(str(r_wrong["feedback_text"]), "Jawaban salah! -50 poin.", "wrong_feedback_indonesian_no_hint")
 
-	var r_ok: Dictionary = qm.call("validate_answer", "neon_q01", "B")
+	var r_ok: Dictionary = qm.call("validate_answer", "neon_q01", "C")
 	assert_eq(bool(r_ok["is_correct"]), true, "q1_correct_detected")
 	assert_eq(sm.get("total_score"), 100, "score_plus_100")
 	assert_eq(sm.get("correct_answers"), 1, "correct_count_1")
 	assert_eq(sm.get("first_try_correct"), 0, "not_first_try_after_wrong")
 
-	var r_ok2: Dictionary = qm.call("validate_answer", "neon_q02", "D")
+	var r_ok2: Dictionary = qm.call("validate_answer", "neon_q02", "A")
 	assert_eq(bool(r_ok2["is_correct"]), true, "q2_correct")
 	assert_eq(sm.get("total_score"), 200, "score_200")
 	assert_eq(sm.get("first_try_correct"), 1, "first_try_1")
