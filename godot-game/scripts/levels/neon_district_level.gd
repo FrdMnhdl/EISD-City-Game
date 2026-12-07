@@ -221,6 +221,7 @@ func _build_act1_chase_world() -> void:
 		sp.flip_h = (posmod(i, 2) == 1)
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		sp.position = Vector2(i * 640.0, 0.0)
+		sp.modulate = Color(0.50, 0.54, 0.68, 1.0)
 		sp.z_index = -30
 		_act1_root.add_child(sp)
 		_sky_sprites.append(sp)
@@ -233,6 +234,7 @@ func _build_act1_chase_world() -> void:
 		sp.flip_h = (posmod(i, 2) == 1)
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		sp.position = Vector2(i * 640.0, 4.0)
+		sp.modulate = Color(0.46, 0.50, 0.64, 0.88)
 		sp.z_index = -20
 		_act1_root.add_child(sp)
 		_mid_sprites.append(sp)
@@ -539,6 +541,7 @@ func _build_act2_and_act3_world() -> void:
 		s.flip_h = (posmod(i, 2) == 1)
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		s.position = Vector2(i * 640.0, 0.0)
+		s.modulate = Color(0.50, 0.54, 0.68, 1.0)
 		s.z_index = -30
 		_explore_root.add_child(s)
 
@@ -548,7 +551,7 @@ func _build_act2_and_act3_world() -> void:
 		m.flip_h = (posmod(i, 2) == 1)
 		m.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		m.position = Vector2(i * 640.0, 24.0)
-		m.modulate = Color(0.85, 0.88, 1.0, 0.9)
+		m.modulate = Color(0.46, 0.50, 0.64, 0.88)
 		m.z_index = -20
 		_explore_root.add_child(m)
 
@@ -604,7 +607,7 @@ func _build_act2_and_act3_world() -> void:
 	_objective_arrow.polygon = PackedVector2Array([
 		Vector2(-7, -9), Vector2(7, -9), Vector2(0, 2)
 	])
-	_objective_arrow.color = Color(0.0, 0.94, 0.78, 0.94)
+	_objective_arrow.color = Color(0.18, 1.0, 0.62, 0.96)
 	_objective_arrow.z_index = 18
 	_explore_root.add_child(_objective_arrow)
 	_active_target_pos = Vector2(1178.0, BRIDGE_Y - 74.0)
@@ -641,6 +644,13 @@ func _build_bridge_deck(parent_node: Node2D, top_left: Vector2, width: float, is
 			col_sp.position = Vector2(i * 32.0, 32.0)
 			holder.add_child(col_sp)
 
+	# Walkable top-edge cyan highlight for instant solid-ground readability
+	var top_lip := ColorRect.new()
+	top_lip.position = Vector2(0.0, 0.0)
+	top_lip.size = Vector2(width, 2.5)
+	top_lip.color = Color(0.32, 0.98, 1.0, 0.90)
+	holder.add_child(top_lip)
+
 	_add_solid_rect(parent_node, top_left + Vector2(width * 0.5, 16.0), Vector2(width, 32.0))
 
 
@@ -661,7 +671,18 @@ func _spawn_collapsing_slab(top_left: Vector2, width: float) -> void:
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		sp.scale = Vector2(width / 96.0, 1.0)
 		sp.position = Vector2(0.0, -2.0)
+		sp.modulate = Color(1.06, 0.92, 0.72, 1.0)
 		visual.add_child(sp)
+
+	# Dashed amber-yellow top-edge clearly signals fragile/collapsing footing
+	var dash_count := maxi(3, int(width / 22.0))
+	var dash_step := width / float(dash_count)
+	for di in dash_count:
+		var dash := ColorRect.new()
+		dash.position = Vector2(di * dash_step + 2.0, -1.0)
+		dash.size = Vector2(maxf(6.0, dash_step - 7.0), 3.0)
+		dash.color = Color(1.0, 0.78, 0.14, 0.96)
+		visual.add_child(dash)
 
 	var dust := CPUParticles2D.new()
 	dust.position = Vector2(width * 0.5, 16.0)
@@ -744,34 +765,34 @@ func _spawn_electric_cable(floor_pos: Vector2, phase: float) -> void:
 	wire_b.points = PackedVector2Array([Vector2(14.0, -148.0), Vector2(7.0, -104.0), Vector2(-1.0, -60.0)])
 	holder.add_child(wire_b)
 
-	# Ground warning hazard pad + cyan electrical corona glow
+	# Ground warning hazard pad + crimson-red electrical danger aura (distinct from cyan safe footing!)
 	var warn_strip := ColorRect.new()
-	warn_strip.position = Vector2(-22.0, -7.0)
-	warn_strip.size = Vector2(44.0, 6.0)
-	warn_strip.color = Color(1.0, 0.65, 0.14, 0.0)
+	warn_strip.position = Vector2(-22.0, -5.0)
+	warn_strip.size = Vector2(44.0, 5.0)
+	warn_strip.color = Color(1.0, 0.18, 0.30, 0.42)
 	holder.add_child(warn_strip)
 
 	var corona := ColorRect.new()
 	corona.position = Vector2(-18.0, -58.0)
 	corona.size = Vector2(36.0, 56.0)
-	corona.color = Color(0.0, 0.92, 1.0, 0.0)
+	corona.color = Color(1.0, 0.16, 0.28, 0.0)
 	holder.add_child(corona)
 
 	var bolt_outer := Line2D.new()
 	bolt_outer.width = 8.0
-	bolt_outer.default_color = Color(0.0, 0.88, 1.0, 0.0)
+	bolt_outer.default_color = Color(1.0, 0.18, 0.30, 0.0)
 	bolt_outer.points = PackedVector2Array([Vector2(2.0, -56.0), Vector2(-10.0, -38.0), Vector2(10.0, -20.0), Vector2(0.0, -2.0)])
 	holder.add_child(bolt_outer)
 
 	var bolt_core := Line2D.new()
 	bolt_core.width = 3.0
-	bolt_core.default_color = Color(0.96, 1.0, 1.0, 0.0)
+	bolt_core.default_color = Color(1.0, 0.92, 0.85, 0.0)
 	bolt_core.points = bolt_outer.points
 	holder.add_child(bolt_core)
 
 	var bolt_branch := Line2D.new()
 	bolt_branch.width = 3.0
-	bolt_branch.default_color = Color(1.0, 0.72, 0.22, 0.0)
+	bolt_branch.default_color = Color(1.0, 0.52, 0.16, 0.0)
 	bolt_branch.points = PackedVector2Array([Vector2(-4.0, -40.0), Vector2(12.0, -26.0), Vector2(-8.0, -10.0), Vector2(6.0, -2.0)])
 	holder.add_child(bolt_branch)
 
@@ -787,7 +808,7 @@ func _spawn_electric_cable(floor_pos: Vector2, phase: float) -> void:
 	sparks.initial_velocity_max = 135.0
 	sparks.scale_amount_min = 2.0
 	sparks.scale_amount_max = 3.8
-	sparks.color = Color(0.28, 0.98, 1.0, 1.0)
+	sparks.color = Color(1.0, 0.28, 0.34, 1.0)
 	holder.add_child(sparks)
 
 	var area := Area2D.new()
@@ -844,6 +865,19 @@ func _spawn_moving_platform(center_pos: Vector2, width: float) -> void:
 		sp.scale = Vector2(width / 96.0, 1.0)
 		sp.position = Vector2(-width * 0.5, -1.0)
 		_moving_platform.add_child(sp)
+
+	# Crisp cyan walkable surface lip + subtle hover thruster glow
+	var top_lip := ColorRect.new()
+	top_lip.position = Vector2(-width * 0.5, -1.0)
+	top_lip.size = Vector2(width, 2.5)
+	top_lip.color = Color(0.35, 0.98, 1.0, 0.96)
+	_moving_platform.add_child(top_lip)
+	for tx: float in [-width * 0.3, width * 0.3]:
+		var thruster := ColorRect.new()
+		thruster.position = Vector2(tx - 6.0, 13.0)
+		thruster.size = Vector2(12.0, 4.0)
+		thruster.color = Color(0.18, 0.94, 1.0, 0.62)
+		_moving_platform.add_child(thruster)
 
 	var col := CollisionShape2D.new()
 	var sh := RectangleShape2D.new()
@@ -1233,7 +1267,7 @@ func _process_act2_and_act3(delta: float) -> void:
 			continue
 		var t_cyc := fposmod(_anim_t + float(c["phase"]), 2.8)
 		if t_cyc < 1.15:
-			warn.color.a = 0.0
+			warn.color.a = 0.36
 			corona.color.a = 0.0
 			bolt.default_color.a = 0.0
 			core.default_color.a = 0.0

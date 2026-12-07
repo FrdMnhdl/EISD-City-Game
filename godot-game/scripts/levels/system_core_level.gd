@@ -289,7 +289,7 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 			bg.flip_h = (posmod(idx, 2) == 1)
 			bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			bg.position = Vector2(float(idx) * 640.0, -14.0)
-			bg.modulate = Color(0.74, 0.72, 0.78, 1.0)
+			bg.modulate = Color(0.48, 0.46, 0.56, 1.0)
 			bg.z_index = -26
 			_env_container.add_child(bg)
 
@@ -333,7 +333,7 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 			s.flip_h = (posmod(i, 2) == 1)
 			s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			s.position = Vector2(i * 640.0, -18.0)
-			s.modulate = Color(0.75, 0.45, 0.62, 1.0)
+			s.modulate = Color(0.50, 0.34, 0.46, 1.0)
 			s.z_index = -26
 			_env_container.add_child(s)
 
@@ -343,7 +343,7 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 			m.flip_h = (posmod(i, 2) == 1)
 			m.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			m.position = Vector2(i * 640.0, 38.0)
-			m.modulate = Color(0.58, 0.36, 0.48, 0.85)
+			m.modulate = Color(0.40, 0.28, 0.38, 0.85)
 			m.z_index = -22
 			_env_container.add_child(m)
 
@@ -455,6 +455,13 @@ func _build_industrial_platform(parent_node: Node2D, top_left: Vector2, width: f
 		deck.size = Vector2(width, 16.0)
 		deck.color = _deck_color
 		holder.add_child(deck)
+
+	# Crisp walkable top-edge highlight so arena decks pop cleanly against boss & backdrop
+	var top_lip := ColorRect.new()
+	top_lip.position = Vector2(0.0, 0.0)
+	top_lip.size = Vector2(width, 2.5)
+	top_lip.color = Color(0.32, 0.98, 1.0, 0.92)
+	holder.add_child(top_lip)
 
 	var body := StaticBody2D.new()
 	body.collision_layer = 2
@@ -1153,6 +1160,7 @@ func _build_preboss_corridor_obstacles() -> void:
 			rsp.texture = rack_tex
 			rsp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			rsp.position = Vector2(rx, SIDE_FLOOR_Y - 96.0)
+			rsp.modulate = Color(0.50, 0.54, 0.66, 0.90)
 			rsp.z_index = -9
 			_approach_platform_root.add_child(rsp)
 
@@ -1181,7 +1189,13 @@ func _build_preboss_corridor_obstacles() -> void:
 		csp.texture = cond_tex
 		csp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		csp.position = Vector2(0.0, -14.0)
+		csp.modulate = Color(1.12, 0.72, 0.72, 1.0)
 		cond_holder.add_child(csp)
+	var cond_pad := ColorRect.new()
+	cond_pad.position = Vector2(-19.0, -4.0)
+	cond_pad.size = Vector2(38.0, 4.0)
+	cond_pad.color = Color(1.0, 0.18, 0.30, 0.92)
+	cond_holder.add_child(cond_pad)
 	var arcs := CPUParticles2D.new()
 	arcs.position = Vector2(0.0, -16.0)
 	arcs.amount = 18
@@ -1191,7 +1205,7 @@ func _build_preboss_corridor_obstacles() -> void:
 	arcs.gravity = Vector2(0, 120)
 	arcs.initial_velocity_min = 45.0
 	arcs.initial_velocity_max = 110.0
-	arcs.color = Color(0.25, 0.96, 1.0, 0.95)
+	arcs.color = Color(1.0, 0.24, 0.32, 0.98)
 	cond_holder.add_child(arcs)
 	var carea := Area2D.new()
 	carea.collision_layer = 4
@@ -1219,7 +1233,24 @@ func _build_preboss_corridor_obstacles() -> void:
 		crsp.texture = crate_tex
 		crsp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		crsp.position = Vector2(0.0, -18.0)
+		crsp.modulate = Color(1.12, 0.72, 0.72, 1.0)
 		crate_holder.add_child(crsp)
+	# Red hazard trim + active warning light clearly marks crate as lethal obstacle (do not touch)
+	var cr_aura := ColorRect.new()
+	cr_aura.position = Vector2(-19.0, -34.0)
+	cr_aura.size = Vector2(38.0, 34.0)
+	cr_aura.color = Color(1.0, 0.14, 0.28, 0.16)
+	crate_holder.add_child(cr_aura)
+	var cr_top := ColorRect.new()
+	cr_top.position = Vector2(-18.0, -35.0)
+	cr_top.size = Vector2(36.0, 3.0)
+	cr_top.color = Color(1.0, 0.18, 0.30, 0.96)
+	crate_holder.add_child(cr_top)
+	var cr_beacon := ColorRect.new()
+	cr_beacon.position = Vector2(-4.0, -39.0)
+	cr_beacon.size = Vector2(8.0, 4.0)
+	cr_beacon.color = Color(1.0, 0.22, 0.30, 1.0)
+	crate_holder.add_child(cr_beacon)
 	var crarea := Area2D.new()
 	crarea.collision_layer = 4
 	crarea.collision_mask = 1
@@ -1279,6 +1310,17 @@ func _spawn_approach_hover_platform(center_pos: Vector2, width: float, move_rang
 		sp.scale = Vector2(width / 96.0, 1.0)
 		sp.position = Vector2(0.0, 4.0)
 		plat.add_child(sp)
+	var top_lip := ColorRect.new()
+	top_lip.position = Vector2(-width * 0.5, -5.0)
+	top_lip.size = Vector2(width, 2.5)
+	top_lip.color = Color(0.35, 0.98, 1.0, 0.96)
+	plat.add_child(top_lip)
+	for tx: float in [-width * 0.3, width * 0.3]:
+		var thruster := ColorRect.new()
+		thruster.position = Vector2(tx - 6.0, 9.0)
+		thruster.size = Vector2(12.0, 4.0)
+		thruster.color = Color(0.18, 0.94, 1.0, 0.62)
+		plat.add_child(thruster)
 	var col := CollisionShape2D.new()
 	var sh := RectangleShape2D.new()
 	sh.size = Vector2(width, 14.0)

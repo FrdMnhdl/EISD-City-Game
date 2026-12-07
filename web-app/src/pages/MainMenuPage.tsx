@@ -484,6 +484,24 @@ export const MainMenuPage: React.FC = () => {
                 dan dapat dicoba kembali selama waktu tersisa.
               </li>
             </ul>
+            <div className="visual-legend" aria-label="Panduan Warna Objek">
+              <div className="legend-item">
+                <span className="legend-bar legend-safe" />
+                <span><strong>Garis Sian:</strong> Pijakan aman (bisa diinjak)</span>
+              </div>
+              <div className="legend-item">
+                <span className="legend-bar legend-fragile" />
+                <span><strong>Kuning Putus-Putus:</strong> Pijakan rapuh (cepat runtuh)</span>
+              </div>
+              <div className="legend-item">
+                <span className="legend-bar legend-danger" />
+                <span><strong>Merah Menyala:</strong> Bahaya (jangan disentuh)</span>
+              </div>
+              <div className="legend-item">
+                <span className="legend-bar legend-goal" />
+                <span><strong>Panah Hijau ▼:</strong> Terminal / tujuan misi</span>
+              </div>
+            </div>
             <button type="button" className="btn-primary" onClick={() => setShowHowTo(false)}>
               Mengerti
             </button>

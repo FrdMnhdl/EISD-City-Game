@@ -90,6 +90,13 @@ var _vault_glow_portal: ColorRect
 var _exit_trigger: Area2D
 var _fade_layer: CanvasLayer
 var _death_fade_rect: ColorRect
+var _train_alert_layer: CanvasLayer
+var _train_alert_banner: PanelContainer
+var _train_alert_label: Label
+var _train_alert_timer: float = 0.0
+var _train_left_edge: PanelContainer
+var _train_left_edge_label: Label
+var _train_left_glow: ColorRect
 
 # Shared State
 var _gate_locked_tex: Texture2D
@@ -210,6 +217,7 @@ func _play_intro_dialogue() -> void:
 		await dialogue_ui.dialogue_finished
 	if is_inside_tree():
 		_train_active = true
+		_trigger_train_incoming_alert()
 		if hud:
 			hud.set_gameplay_controls_allowed(true)
 
@@ -223,6 +231,7 @@ func _build_environment() -> void:
 		sp.flip_h = (posmod(i, 2) == 1)
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		sp.position = Vector2(i * 640.0, 0.0)
+		sp.modulate = Color(0.48, 0.52, 0.64, 1.0)
 		sp.z_index = -25
 		add_child(sp)
 
@@ -271,6 +280,14 @@ func _build_environment() -> void:
 			sp.add_child(sub)
 
 		_add_solid_rect(Vector2((x_start + x_end) * 0.5, FLOOR_Y + 24.0), Vector2(span_w, 48.0))
+		# Crisp cyan walkable surface edge on Stage 3 decks so safe footing pops against electrified pits
+		if x_start >= 2000.0:
+			var deck_lip := ColorRect.new()
+			deck_lip.position = Vector2(x_start, FLOOR_Y)
+			deck_lip.size = Vector2(span_w, 2.5)
+			deck_lip.color = Color(0.32, 0.98, 1.0, 0.90)
+			deck_lip.z_index = -3
+			add_child(deck_lip)
 
 	_add_solid_rect(Vector2(-16.0, 180.0), Vector2(32.0, 420.0))
 	_add_solid_rect(Vector2(WORLD_WIDTH + 16.0, 180.0), Vector2(32.0, 420.0))
@@ -297,6 +314,94 @@ func _build_environment() -> void:
 	_death_fade_rect.color = Color(0.02, 0.03, 0.06, 0.0)
 	_death_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade_layer.add_child(_death_fade_rect)
+
+	_build_train_alert_ui()
+
+
+func _build_train_alert_ui() -> void:
+	_train_alert_layer = CanvasLayer.new()
+	_train_alert_layer.layer = 16
+	add_child(_train_alert_layer)
+
+	var alert_root := Control.new()
+	alert_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	alert_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_train_alert_layer.add_child(alert_root)
+
+	# Subtle pulsing crimson left-edge glow while train is approaching from left
+	_train_left_glow = ColorRect.new()
+	_train_left_glow.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	_train_left_glow.offset_right = 34
+	_train_left_glow.color = Color(1.0, 0.14, 0.24, 0.0)
+	_train_left_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alert_root.add_child(_train_left_glow)
+
+	# Clean minimalist top banner announcing incoming train
+	var top_center := CenterContainer.new()
+	top_center.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	top_center.offset_top = 112 if GameState.is_touch_device else 74
+	top_center.offset_bottom = top_center.offset_top + 48
+	top_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alert_root.add_child(top_center)
+
+	_train_alert_banner = PanelContainer.new()
+	_train_alert_banner.visible = false
+	_train_alert_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var b_sb := StyleBoxFlat.new()
+	b_sb.bg_color = Color(0.16, 0.03, 0.06, 0.90)
+	b_sb.border_color = Color(1.0, 0.22, 0.32, 0.95)
+	b_sb.set_border_width_all(2)
+	b_sb.set_corner_radius_all(8)
+	b_sb.content_margin_left = 18
+	b_sb.content_margin_right = 18
+	b_sb.content_margin_top = 7
+	b_sb.content_margin_bottom = 7
+	_train_alert_banner.add_theme_stylebox_override("panel", b_sb)
+	top_center.add_child(_train_alert_banner)
+
+	_train_alert_label = Label.new()
+	_train_alert_label.text = "⚠  AWAS! KERETA DATA DATANG DARI KIRI"
+	_train_alert_label.add_theme_font_size_override("font_size", 19 if GameState.is_touch_device else 15)
+	_train_alert_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.88))
+	_train_alert_banner.add_child(_train_alert_label)
+
+	# Compact left-edge proximity indicator while train is behind player
+	_train_left_edge = PanelContainer.new()
+	_train_left_edge.visible = false
+	_train_left_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_train_left_edge.anchor_left = 0.0
+	_train_left_edge.anchor_top = 0.44
+	_train_left_edge.anchor_right = 0.0
+	_train_left_edge.anchor_bottom = 0.44
+	_train_left_edge.offset_left = 18
+	_train_left_edge.offset_top = -22
+	_train_left_edge.offset_right = 188
+	_train_left_edge.offset_bottom = 22
+	var e_sb := StyleBoxFlat.new()
+	e_sb.bg_color = Color(0.16, 0.03, 0.06, 0.86)
+	e_sb.border_color = Color(1.0, 0.22, 0.32, 0.92)
+	e_sb.set_border_width_all(2)
+	e_sb.set_corner_radius_all(8)
+	e_sb.content_margin_left = 12
+	e_sb.content_margin_right = 12
+	e_sb.content_margin_top = 6
+	e_sb.content_margin_bottom = 6
+	_train_left_edge.add_theme_stylebox_override("panel", e_sb)
+	alert_root.add_child(_train_left_edge)
+
+	_train_left_edge_label = Label.new()
+	_train_left_edge_label.text = "◀ ⚠ KERETA"
+	_train_left_edge_label.add_theme_font_size_override("font_size", 16 if GameState.is_touch_device else 13)
+	_train_left_edge_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.50))
+	_train_left_edge.add_child(_train_left_edge_label)
+
+
+func _trigger_train_incoming_alert() -> void:
+	_train_alert_timer = 2.8
+	if is_instance_valid(_train_alert_banner):
+		_train_alert_banner.visible = true
+		_train_alert_banner.modulate.a = 1.0
+	AudioManager.play_sfx("alarm", -0.04)
 
 
 func _add_solid_rect(center: Vector2, sz: Vector2) -> StaticBody2D:
@@ -325,6 +430,14 @@ func _add_platform(left_pos: Vector2, tiles_wide: int, tile_tex: Texture2D) -> v
 		sp.z_index = -3
 		add_child(sp)
 	var total_w := tiles_wide * 32.0
+	# Crisp cyan walkable surface edge on overhead safety catwalks
+	var plat_lip := ColorRect.new()
+	plat_lip.position = left_pos + Vector2(0.0, 0.0)
+	plat_lip.size = Vector2(total_w, 2.5)
+	plat_lip.color = Color(0.35, 0.98, 1.0, 0.95)
+	plat_lip.z_index = -2
+	add_child(plat_lip)
+
 	var body := StaticBody2D.new()
 	body.collision_layer = 2
 	var col := CollisionShape2D.new()
@@ -482,7 +595,25 @@ func _spawn_track_cargo_obstacle(pos: Vector2, w: float, h: float, move_range: f
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		sp.position = Vector2(0.0, -h * 0.5)
 		sp.scale = Vector2(w / 48.0, h / 36.0)
+		sp.modulate = Color(1.12, 0.72, 0.72, 1.0)
 		holder.add_child(sp)
+
+	# Red hazard aura + top warning bar + beacon clearly signals DO NOT TOUCH
+	var aura := ColorRect.new()
+	aura.position = Vector2(-w * 0.5 - 2.0, -h - 1.0)
+	aura.size = Vector2(w + 4.0, h + 1.0)
+	aura.color = Color(1.0, 0.14, 0.28, 0.16)
+	holder.add_child(aura)
+	var top_bar := ColorRect.new()
+	top_bar.position = Vector2(-w * 0.5, -h - 2.0)
+	top_bar.size = Vector2(w, 3.0)
+	top_bar.color = Color(1.0, 0.18, 0.30, 0.96)
+	holder.add_child(top_bar)
+	var beacon := ColorRect.new()
+	beacon.position = Vector2(-4.0, -h - 6.0)
+	beacon.size = Vector2(8.0, 4.0)
+	beacon.color = Color(1.0, 0.22, 0.30, 1.0)
+	holder.add_child(beacon)
 
 	var area := Area2D.new()
 	area.collision_layer = 4
@@ -950,7 +1081,18 @@ func _spawn_stage3_collapsing_slab(top_left: Vector2, width: float) -> void:
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		sp.scale = Vector2(width / 96.0, 1.0)
 		sp.position = Vector2(0.0, -2.0)
+		sp.modulate = Color(1.06, 0.92, 0.72, 1.0)
 		vis.add_child(sp)
+
+	# Dashed amber-yellow top lip marks fragile/collapsing footing
+	var dash_count := maxi(3, int(width / 22.0))
+	var dash_step := width / float(dash_count)
+	for di in dash_count:
+		var dash := ColorRect.new()
+		dash.position = Vector2(di * dash_step + 2.0, -1.0)
+		dash.size = Vector2(maxf(6.0, dash_step - 7.0), 3.0)
+		dash.color = Color(1.0, 0.78, 0.14, 0.96)
+		vis.add_child(dash)
 
 	var body := StaticBody2D.new()
 	body.collision_layer = 2
@@ -1001,6 +1143,18 @@ func _spawn_stage3_hover_platform(center_pos: Vector2, width: float, move_range:
 		sp.position = Vector2(-width * 0.5, -1.0)
 		plat.add_child(sp)
 
+	var top_lip := ColorRect.new()
+	top_lip.position = Vector2(-width * 0.5, -1.0)
+	top_lip.size = Vector2(width, 2.5)
+	top_lip.color = Color(0.35, 0.98, 1.0, 0.96)
+	plat.add_child(top_lip)
+	for tx: float in [-width * 0.3, width * 0.3]:
+		var thruster := ColorRect.new()
+		thruster.position = Vector2(tx - 6.0, 13.0)
+		thruster.size = Vector2(12.0, 4.0)
+		thruster.color = Color(0.18, 0.94, 1.0, 0.62)
+		plat.add_child(thruster)
+
 	var col := CollisionShape2D.new()
 	var sh := RectangleShape2D.new()
 	sh.size = Vector2(width, 14.0)
@@ -1023,20 +1177,20 @@ func _spawn_stage3_electric_cable(floor_pos: Vector2, phase: float) -> void:
 	add_child(holder)
 
 	var warn_strip := ColorRect.new()
-	warn_strip.position = Vector2(-20.0, -7.0)
-	warn_strip.size = Vector2(40.0, 6.0)
-	warn_strip.color = Color(1.0, 0.65, 0.14, 0.0)
+	warn_strip.position = Vector2(-20.0, -5.0)
+	warn_strip.size = Vector2(40.0, 5.0)
+	warn_strip.color = Color(1.0, 0.18, 0.30, 0.38)
 	holder.add_child(warn_strip)
 
 	var bolt := Line2D.new()
 	bolt.width = 7.0
-	bolt.default_color = Color(0.0, 0.92, 1.0, 0.0)
+	bolt.default_color = Color(1.0, 0.18, 0.30, 0.0)
 	bolt.points = PackedVector2Array([Vector2(0.0, -64.0), Vector2(-9.0, -40.0), Vector2(9.0, -18.0), Vector2(0.0, -2.0)])
 	holder.add_child(bolt)
 
 	var core := Line2D.new()
 	core.width = 2.5
-	core.default_color = Color(0.98, 1.0, 1.0, 0.0)
+	core.default_color = Color(1.0, 0.92, 0.85, 0.0)
 	core.points = bolt.points
 	holder.add_child(core)
 
@@ -1052,7 +1206,7 @@ func _spawn_stage3_electric_cable(floor_pos: Vector2, phase: float) -> void:
 	sparks.initial_velocity_max = 120.0
 	sparks.scale_amount_min = 2.0
 	sparks.scale_amount_max = 3.5
-	sparks.color = Color(0.25, 0.96, 1.0, 1.0)
+	sparks.color = Color(1.0, 0.28, 0.34, 1.0)
 	holder.add_child(sparks)
 
 	var area := Area2D.new()
@@ -1125,7 +1279,25 @@ func _spawn_stage3_cargo_obstacle(pos: Vector2, w: float, h: float, move_range: 
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		sp.position = Vector2(0.0, -h * 0.5)
 		sp.scale = Vector2(w / 48.0, h / 36.0)
+		sp.modulate = Color(1.12, 0.72, 0.72, 1.0)
 		holder.add_child(sp)
+
+	# Red hazard aura + top warning bar + beacon clearly signals DO NOT TOUCH
+	var aura := ColorRect.new()
+	aura.position = Vector2(-w * 0.5 - 2.0, -h - 1.0)
+	aura.size = Vector2(w + 4.0, h + 1.0)
+	aura.color = Color(1.0, 0.14, 0.28, 0.16)
+	holder.add_child(aura)
+	var top_bar := ColorRect.new()
+	top_bar.position = Vector2(-w * 0.5, -h - 2.0)
+	top_bar.size = Vector2(w, 3.0)
+	top_bar.color = Color(1.0, 0.18, 0.30, 0.96)
+	holder.add_child(top_bar)
+	var beacon := ColorRect.new()
+	beacon.position = Vector2(-4.0, -h - 6.0)
+	beacon.size = Vector2(8.0, 4.0)
+	beacon.color = Color(1.0, 0.22, 0.30, 1.0)
+	holder.add_child(beacon)
 
 	var area := Area2D.new()
 	area.collision_layer = 4
@@ -1175,7 +1347,18 @@ func _spawn_hall_collapsing_platform(top_left: Vector2, width: float) -> void:
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		sp.scale = Vector2(width / 96.0, 0.85)
 		sp.position = Vector2(0.0, -1.0)
+		sp.modulate = Color(1.12, 0.84, 0.48, 1.0)
 		vis.add_child(sp)
+
+	# Dashed amber-yellow lip distinguishes collapsing dodge platforms from permanent cyan hover platforms
+	var dash_count := maxi(3, int(width / 22.0))
+	var dash_step := width / float(dash_count)
+	for di in dash_count:
+		var dash := ColorRect.new()
+		dash.position = Vector2(di * dash_step + 2.0, -1.0)
+		dash.size = Vector2(maxf(6.0, dash_step - 7.0), 3.0)
+		dash.color = Color(1.0, 0.78, 0.14, 0.96)
+		vis.add_child(dash)
 
 	var body := StaticBody2D.new()
 	body.collision_layer = 2
@@ -1325,7 +1508,7 @@ func _build_objective_arrow() -> void:
 	_objective_arrow.polygon = PackedVector2Array([
 		Vector2(-7, -9), Vector2(7, -9), Vector2(0, 2)
 	])
-	_objective_arrow.color = Color(0.0, 0.94, 0.78, 0.92)
+	_objective_arrow.color = Color(0.18, 1.0, 0.62, 0.96)
 	_objective_arrow.z_index = 18
 	add_child(_objective_arrow)
 	_active_target_pos = Vector2(965.0, FLOOR_Y - 72.0)
@@ -1351,6 +1534,36 @@ func _process(delta: float) -> void:
 		if _train_alarm_timer <= 0.0:
 			_train_alarm_timer = 2.4
 			AudioManager.play_sfx("alarm", -0.15)
+
+		# Update clean train incoming alert banner & left-edge proximity indicator
+		if _train_alert_timer > 0.0:
+			_train_alert_timer = maxf(0.0, _train_alert_timer - delta)
+			if is_instance_valid(_train_alert_banner):
+				_train_alert_banner.visible = _train_alert_timer > 0.0
+				var fade_a := clampf(_train_alert_timer / 0.45, 0.0, 1.0)
+				_train_alert_banner.modulate.a = fade_a * (0.72 + 0.28 * absf(sin(_anim_t * 10.0)))
+		if is_instance_valid(_player) and is_instance_valid(_train_left_edge):
+			var train_front_x := _train_node.position.x + 112.0
+			var dist_px := _player.global_position.x - train_front_x
+			var show_edge := dist_px > 24.0 and _player.global_position.x < 1050.0
+			_train_left_edge.visible = show_edge
+			if show_edge:
+				var dist_m := maxi(1, roundi(dist_px / 24.0))
+				_train_left_edge_label.text = "◀ ⚠ KERETA  %dm" % dist_m
+				var urgency := clampf(1.0 - (dist_px / 360.0), 0.15, 1.0)
+				var pulse := 0.55 + 0.45 * absf(sin(_anim_t * (6.0 + urgency * 10.0)))
+				_train_left_edge.modulate.a = pulse
+				if is_instance_valid(_train_left_glow):
+					_train_left_glow.color.a = (0.08 + 0.24 * urgency) * pulse
+			elif is_instance_valid(_train_left_glow):
+				_train_left_glow.color.a = 0.0
+	else:
+		if is_instance_valid(_train_alert_banner) and (_train_stopped or GameState.active_quiz_open or GameState.active_dialogue_open):
+			_train_alert_banner.visible = false
+		if is_instance_valid(_train_left_edge):
+			_train_left_edge.visible = false
+		if is_instance_valid(_train_left_glow):
+			_train_left_glow.color.a = 0.0
 
 		# Trigger 2 overhead falling server crates as player sprints down the subway track!
 		if is_instance_valid(_player):
@@ -1438,7 +1651,7 @@ func _process(delta: float) -> void:
 			continue
 		var t_cyc := fposmod(_anim_t + float(c["phase"]), 2.6)
 		if t_cyc < 1.05:
-			warn.color.a = 0.0
+			warn.color.a = 0.36
 			bolt.default_color.a = 0.0
 			core.default_color.a = 0.0
 			sparks.emitting = false
@@ -1551,6 +1764,7 @@ func _handle_underground_death_respawn() -> void:
 		_player.position = Vector2(88.0, FLOOR_Y)
 		_train_node.position = Vector2(-260.0, FLOOR_Y)
 		_falling_debris_triggered = [false, false]
+		_trigger_train_incoming_alert()
 	elif not bool(_solved.get("under_q05", false)):
 		_player.position = Vector2(1295.0, FLOOR_Y)
 	else:

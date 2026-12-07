@@ -29,7 +29,9 @@ var _area: Area2D
 var _col_shape: CollisionShape2D
 var _beam_outer: ColorRect
 var _beam_core: ColorRect
+var _aim_line: ColorRect
 var _emitter_cap: ColorRect
+var _emitter_trim: ColorRect
 var _state_indicator: ColorRect
 
 
@@ -46,16 +48,32 @@ func _build_nodes() -> void:
 	var h := beam_thickness if is_horiz else beam_length
 
 	_emitter_cap = ColorRect.new()
-	_emitter_cap.color = Color(0.18, 0.24, 0.36, 1.0)
-	_emitter_cap.size = Vector2(14.0, 12.0)
-	_emitter_cap.position = Vector2(-7.0, -6.0) if not is_horiz else Vector2(-10.0, -6.0)
+	_emitter_cap.color = Color(0.14, 0.12, 0.18, 1.0)
+	_emitter_cap.size = Vector2(18.0, 12.0)
+	_emitter_cap.position = Vector2(-9.0, -6.0) if not is_horiz else Vector2(-12.0, -6.0)
 	add_child(_emitter_cap)
 
+	# Permanent red hazard trim on emitter nozzle so players instantly spot laser emitters even while off
+	_emitter_trim = ColorRect.new()
+	_emitter_trim.color = Color(1.0, 0.18, 0.30, 0.92)
+	_emitter_trim.size = Vector2(18.0, 3.0) if not is_horiz else Vector2(3.0, 12.0)
+	_emitter_trim.position = Vector2(-9.0, -7.0) if not is_horiz else Vector2(3.0, -6.0)
+	add_child(_emitter_trim)
+
 	_state_indicator = ColorRect.new()
-	_state_indicator.size = Vector2(6.0, 4.0)
-	_state_indicator.position = Vector2(-3.0, -2.0)
-	_state_indicator.color = Color(0.0, 0.94, 0.78)
+	_state_indicator.size = Vector2(8.0, 4.0)
+	_state_indicator.position = Vector2(-4.0, -2.0)
+	_state_indicator.color = Color(0.75, 0.18, 0.28)
 	add_child(_state_indicator)
+
+	# Faint red sightline shows laser path even during recovery
+	_aim_line = ColorRect.new()
+	var aim_w := w if is_horiz else 2.0
+	var aim_h := 2.0 if is_horiz else h
+	_aim_line.size = Vector2(aim_w, aim_h)
+	_aim_line.position = Vector2(0.0, -1.0) if is_horiz else Vector2(-1.0, -h)
+	_aim_line.color = Color(1.0, 0.22, 0.34, 0.16)
+	add_child(_aim_line)
 
 	_beam_outer = ColorRect.new()
 	_beam_outer.size = Vector2(w, h)
@@ -94,7 +112,11 @@ func set_disabled(is_off: bool) -> void:
 		_area.set_deferred("monitoring", false)
 		_beam_outer.color.a = 0.0
 		_beam_core.color.a = 0.0
-		_state_indicator.color = Color(0.0, 0.94, 0.78, 0.9)
+		if is_instance_valid(_aim_line):
+			_aim_line.color.a = 0.0
+		if is_instance_valid(_emitter_trim):
+			_emitter_trim.color = Color(0.18, 0.96, 0.62, 0.85)
+		_state_indicator.color = Color(0.18, 0.96, 0.62, 0.95)
 
 
 func set_paused_for_quiz(paused: bool) -> void:
@@ -128,13 +150,17 @@ func _process(delta: float) -> void:
 				_set_state(LaserState.RECOVERY)
 
 	if _state == LaserState.WARNING:
-		var pulse := 0.35 + 0.35 * absf(sin(Time.get_ticks_msec() * 0.02))
-		_beam_outer.color = Color(1.0, 0.65, 0.12, pulse)
-		_beam_core.color = Color(1.0, 0.92, 0.45, pulse * 0.8)
+		var pulse := 0.38 + 0.42 * absf(sin(Time.get_ticks_msec() * 0.024))
+		_beam_outer.color = Color(1.0, 0.28, 0.24, pulse * 0.65)
+		_beam_core.color = Color(1.0, 0.85, 0.55, pulse * 0.85)
+		if is_instance_valid(_aim_line):
+			_aim_line.color = Color(1.0, 0.24, 0.34, 0.55 + 0.4 * pulse)
 	elif _state == LaserState.ACTIVE:
-		var shimmer := 0.82 + 0.16 * sin(Time.get_ticks_msec() * 0.04)
-		_beam_outer.color = Color(1.0, 0.18, 0.32, shimmer)
-		_beam_core.color = Color(1.0, 0.92, 0.95, 0.95)
+		var shimmer := 0.86 + 0.14 * sin(Time.get_ticks_msec() * 0.04)
+		_beam_outer.color = Color(1.0, 0.14, 0.28, shimmer)
+		_beam_core.color = Color(1.0, 0.92, 0.95, 0.98)
+		if is_instance_valid(_aim_line):
+			_aim_line.color.a = 0.0
 
 
 func _set_state(next_state: LaserState) -> void:
@@ -143,17 +169,19 @@ func _set_state(next_state: LaserState) -> void:
 		LaserState.RECOVERY:
 			_state_timer = recovery_duration
 			_area.set_deferred("monitoring", false)
-			_beam_outer.color = Color(1.0, 0.2, 0.33, 0.0)
+			_beam_outer.color = Color(1.0, 0.18, 0.30, 0.0)
 			_beam_core.color = Color(1.0, 0.9, 0.95, 0.0)
-			_state_indicator.color = Color(0.25, 0.65, 0.72)
+			if is_instance_valid(_aim_line):
+				_aim_line.color = Color(1.0, 0.22, 0.34, 0.16)
+			_state_indicator.color = Color(0.75, 0.18, 0.28)
 		LaserState.WARNING:
 			_state_timer = warning_duration
 			_area.set_deferred("monitoring", false)
-			_state_indicator.color = Color(1.0, 0.7, 0.15)
+			_state_indicator.color = Color(1.0, 0.45, 0.18)
 		LaserState.ACTIVE:
 			_state_timer = active_duration
 			_area.set_deferred("monitoring", true)
-			_state_indicator.color = Color(1.0, 0.15, 0.3)
+			_state_indicator.color = Color(1.0, 0.12, 0.28)
 
 
 func _on_body_entered(body: Node2D) -> void:

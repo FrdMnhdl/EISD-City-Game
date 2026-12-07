@@ -155,11 +155,11 @@ sprite_factory.gd::GDScript::1673495478714603898::1796311161::0::1::::SpriteFact
 ::res://scripts/enemies/::1796224960
 corrupted_hound.gd::GDScript::890021421978193144::1796232378::0::1::::CorruptedHound<>Node2D<><>0<>0<><>::
 ::res://scripts/hazards/::1796225894
-laser_hazard.gd::GDScript::173111412066958770::1796225244::0::1::::LaserHazard<>Node2D<><>0<>0<><>::
+laser_hazard.gd::GDScript::173111412066958770::1796664062::0::1::::LaserHazard<>Node2D<><>0<>0<><>::
 ::res://scripts/levels/::1796225894
-data_underground_level.gd::GDScript::6456743160794316362::1796295315::0::1::::DataUndergroundLevel<>Node2D<><>0<>0<><>::
-neon_district_level.gd::GDScript::6287105225422382907::1796295314::0::1::::NeonDistrictLevel<>Node2D<><>0<>0<><>::
-system_core_level.gd::GDScript::8455741922703804031::1796307128::0::1::::SystemCoreLevel<>Node2D<><>0<>0<><>::
+data_underground_level.gd::GDScript::6456743160794316362::1796664222::0::1::::DataUndergroundLevel<>Node2D<><>0<>0<><>::
+neon_district_level.gd::GDScript::6287105225422382907::1796664102::0::1::::NeonDistrictLevel<>Node2D<><>0<>0<><>::
+system_core_level.gd::GDScript::8455741922703804031::1796664397::0::1::::SystemCoreLevel<>Node2D<><>0<>0<><>::
 ::res://scripts/ui/::1796224960
 dialogue_ui.gd::GDScript::5596768551968248294::1796311164::0::1::::DialogueUI<>CanvasLayer<><>0<>0<><>::
 hud_controller.gd::GDScript::2877892131575382849::1796311166::0::1::::HudController<>CanvasLayer<><>0<>0<><>::
