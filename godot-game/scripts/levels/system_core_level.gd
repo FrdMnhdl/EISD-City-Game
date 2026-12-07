@@ -35,8 +35,12 @@ var _env_container: Node2D
 var _platforms_container: Node2D
 var _approach_platform_root: Node2D
 var _left_lockdown_wall: StaticBody2D
-var _left_barrier_vis: ColorRect
-var _right_barrier_vis: ColorRect
+var _left_barrier_vis: Node2D
+var _right_barrier_vis: Node2D
+var _saw_blades: Array[Node2D] = []
+var _boss_hover_decks: Array[Dictionary] = []
+var _boss_rocket_flames: Array[Dictionary] = []
+var _bg_scroll_layers: Array[Dictionary] = []
 var _bridge_trigger: Area2D
 var _approach_arrow: Polygon2D
 
@@ -180,18 +184,12 @@ func _build_base_structure() -> void:
 	_build_industrial_platform(_approach_platform_root, Vector2(-210.0, SIDE_FLOOR_Y), 228.0, false, Color(0.32, 0.36, 0.44, 1.0))
 	_build_preboss_corridor_obstacles()
 
-	_left_barrier_vis = ColorRect.new()
-	_left_barrier_vis.position = Vector2(4.0, -40.0)
-	_left_barrier_vis.size = Vector2(8.0, 320.0)
-	_left_barrier_vis.color = Color(1.0, 0.22, 0.3, 0.85)
+	_left_barrier_vis = _build_spinning_saw_barrier(8.0, true)
 	_left_barrier_vis.visible = false
 	_left_barrier_vis.z_index = 12
 	add_child(_left_barrier_vis)
 
-	_right_barrier_vis = ColorRect.new()
-	_right_barrier_vis.position = Vector2(628.0, -40.0)
-	_right_barrier_vis.size = Vector2(8.0, 320.0)
-	_right_barrier_vis.color = Color(1.0, 0.22, 0.3, 0.85)
+	_right_barrier_vis = _build_spinning_saw_barrier(632.0, false)
 	_right_barrier_vis.visible = false
 	_right_barrier_vis.z_index = 12
 	add_child(_right_barrier_vis)
@@ -264,57 +262,125 @@ func _build_base_structure() -> void:
 	add_child(_counter_beam)
 
 
-# Rebuilds Environment + Lethal-Abyss Platform Layout for Stage 1 (Reactor), Stage 2 (Outdoor Storm Sky-Bridge), Stage 3 (Shattered Sky-Void)!
+func _build_spinning_saw_barrier(x_pos: float, face_right: bool) -> Node2D:
+	var holder := Node2D.new()
+	holder.position = Vector2(x_pos, 0.0)
+
+	# Heavy steel industrial rail post stacked vertically using prop_laser_gate.png
+	var gate_tex := load("res://assets/sprites/prop_laser_gate.png") as Texture2D
+	if gate_tex:
+		for iy in range(4):
+			var post := Sprite2D.new()
+			post.texture = gate_tex
+			post.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			post.flip_h = not face_right
+			post.scale = Vector2(0.36, 0.96)
+			post.position = Vector2(-4.0 if face_right else 4.0, 8.0 + float(iy) * 90.0)
+			post.modulate = Color(0.82, 0.86, 0.94, 1.0)
+			holder.add_child(post)
+
+	# 5 Rotating metallic toothed sawblades along the arena edge!
+	var blade_x := 6.0 if face_right else -6.0
+	for sy: float in [24.0, 92.0, 160.0, 228.0, 296.0]:
+		var saw := Node2D.new()
+		saw.position = Vector2(blade_x, sy)
+		holder.add_child(saw)
+
+		# 12-tooth jagged steel saw disc
+		var teeth := PackedVector2Array()
+		var tooth_cnt := 12
+		for k in tooth_cnt * 2:
+			var ang := (float(k) / float(tooth_cnt * 2)) * TAU
+			var rad := 13.5 if (k % 2 == 0) else 8.2
+			teeth.append(Vector2(cos(ang) * rad, sin(ang) * rad))
+		var disc := Polygon2D.new()
+		disc.polygon = teeth
+		disc.color = Color(0.76, 0.82, 0.90, 1.0)
+		saw.add_child(disc)
+
+		# Inner steel collar ring
+		var inner_pts := PackedVector2Array()
+		for k in 10:
+			var ang := (float(k) / 10.0) * TAU
+			inner_pts.append(Vector2(cos(ang) * 5.8, sin(ang) * 5.8))
+		var inner_ring := Polygon2D.new()
+		inner_ring.polygon = inner_pts
+		inner_ring.color = Color(0.18, 0.22, 0.28, 1.0)
+		saw.add_child(inner_ring)
+
+		# Glowing red axle core
+		var hub_pts := PackedVector2Array()
+		for k in 8:
+			var ang := (float(k) / 8.0) * TAU
+			hub_pts.append(Vector2(cos(ang) * 2.8, sin(ang) * 2.8))
+		var hub := Polygon2D.new()
+		hub.polygon = hub_pts
+		hub.color = Color(1.0, 0.24, 0.34, 1.0)
+		saw.add_child(hub)
+
+		_saw_blades.append(saw)
+
+	return holder
+
+
+# Rebuilds Environment + Flying Rocket Hover Decks for Stage 1 (Dark Reactor Climb), Stage 2 (Brooding Storm), Stage 3 (Bleak Abyss)!
 func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 	for child in _env_container.get_children():
 		child.queue_free()
 	for child in _platforms_container.get_children():
 		child.queue_free()
+	_boss_hover_decks.clear()
+	_boss_rocket_flames.clear()
+	_bg_scroll_layers.clear()
 
 	# Deep abyssal backdrop across full ultrawide span
 	var chasm := ColorRect.new()
-	chasm.position = Vector2(-720.0, -240.0)
-	chasm.size = Vector2(2680.0, 880.0)
+	chasm.position = Vector2(-1300.0, -240.0)
+	chasm.size = Vector2(3260.0, 880.0)
 	chasm.z_index = -30
 	_env_container.add_child(chasm)
 
 	if stage == 1:
-		# STAGE 1 ARENA: INDOOR SYSTEM CORE REACTOR BRIDGE (32px lethal side gaps)
-		chasm.color = Color(0.03, 0.02, 0.03, 1.0)
+		# STAGE 1: ASCENDING REACTOR SHAFT — moody dark slate sky, flying upward through reactor exhaust
+		chasm.color = Color(0.03, 0.04, 0.07, 1.0)
 		var bg_tex := _tex_core_bg
-		for idx in range(-2, 2):
-			var bg := Sprite2D.new()
-			bg.texture = bg_tex
-			bg.centered = false
-			bg.flip_h = (posmod(idx, 2) == 1)
-			bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			bg.position = Vector2(float(idx) * 640.0, -14.0)
-			bg.modulate = Color(0.48, 0.46, 0.56, 1.0)
-			bg.z_index = -26
-			_env_container.add_child(bg)
+		for row in range(2):
+			for idx in range(-2, 2):
+				var bg := Sprite2D.new()
+				bg.texture = bg_tex
+				bg.centered = false
+				bg.flip_h = (posmod(idx, 2) == 1)
+				bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				bg.position = Vector2(float(idx) * 640.0, -360.0 + float(row) * 360.0)
+				bg.modulate = Color(0.38, 0.42, 0.54, 1.0)
+				bg.z_index = -26
+				_env_container.add_child(bg)
+				_bg_scroll_layers.append({"node": bg, "speed": 42.0, "span": 360.0, "base_y": -360.0})
 
-		for px: float in [-980.0, -760.0, -520.0, -380.0, -220.0, -60.0, 60.0, 580.0, 730.0]:
-			var truss := ColorRect.new()
-			truss.position = Vector2(px, -80.0)
-			truss.size = Vector2(28.0, 480.0)
-			truss.color = Color(0.08, 0.06, 0.07, 0.9)
-			truss.z_index = -24
-			_env_container.add_child(truss)
+		# Downward rushing wind/vapor streaks create ascending flight sensation
+		var wind1 := CPUParticles2D.new()
+		wind1.position = Vector2(320.0, -30.0)
+		wind1.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		wind1.emission_rect_extents = Vector2(460.0, 4.0)
+		wind1.amount = 24
+		wind1.lifetime = 1.1
+		wind1.direction = Vector2(0.0, 1.0)
+		wind1.spread = 3.0
+		wind1.gravity = Vector2.ZERO
+		wind1.initial_velocity_min = 240.0
+		wind1.initial_velocity_max = 360.0
+		wind1.scale_amount_min = 1.5
+		wind1.scale_amount_max = 3.0
+		wind1.color = Color(0.42, 0.56, 0.72, 0.28)
+		wind1.z_index = -4
+		_env_container.add_child(wind1)
 
-		for cx: float in [202.0, 224.0, 416.0, 438.0]:
-			var cable := ColorRect.new()
-			cable.position = Vector2(cx, -80.0)
-			cable.size = Vector2(3.0, 460.0)
-			cable.color = Color(0.14, 0.16, 0.2, 0.95)
-			cable.z_index = -1
-			_env_container.add_child(cable)
-
-		# Platforms: Left Catwalk (14..162) [32px abyss gap] Center Bridge (194..446) [32px abyss gap] Right Catwalk (478..626)
+		# Flying Rocket Hover Decks: Left (14..162) [gap] Center (194..446) [gap] Right (478..626)
 		var left_x: float = 14.0
 		var left_w: float = 166.0 if is_initial_walkin else 148.0
-		_build_industrial_platform(_platforms_container, Vector2(left_x, SIDE_FLOOR_Y), left_w, false, Color(0.32, 0.36, 0.44, 1.0), false)
-		_build_industrial_platform(_platforms_container, Vector2(194.0, CENTER_FLOOR_Y), 252.0, true, Color(0.34, 0.38, 0.46, 1.0), false)
-		_build_industrial_platform(_platforms_container, Vector2(478.0, SIDE_FLOOR_Y), 148.0, false, Color(0.32, 0.36, 0.44, 1.0), false)
+		_build_boss_hover_platform(_platforms_container, Vector2(left_x, SIDE_FLOOR_Y), left_w, false, 1)
+		_build_boss_hover_platform(_platforms_container, Vector2(194.0, CENTER_FLOOR_Y), 252.0, true, 1)
+		_build_boss_hover_platform(_platforms_container, Vector2(478.0, SIDE_FLOOR_Y), 148.0, false, 1)
 		_active_console_spots = [
 			Vector2(88.0, SIDE_FLOOR_Y),
 			Vector2(552.0, SIDE_FLOOR_Y),
@@ -322,51 +388,54 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 		]
 
 	elif stage == 2:
-		# STAGE 2 ARENA: OUTDOOR ROOFTOP THUNDERSTORM SKY-BRIDGE (4 suspended decks, 44-46px lethal abyss gaps!)
-		chasm.color = Color(0.05, 0.03, 0.1, 1.0)
+		# STAGE 2: DARKER STORM CLOUDS — brooding stormy slate-violet sky, heavy rain & lightning
+		chasm.color = Color(0.03, 0.02, 0.06, 1.0)
 		var sky_tex := _tex_neon_sky
 		var mid_tex := _tex_neon_mid
-		for i in range(-1, 3):
-			var s := Sprite2D.new()
-			s.texture = sky_tex
-			s.centered = false
-			s.flip_h = (posmod(i, 2) == 1)
-			s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			s.position = Vector2(i * 640.0, -18.0)
-			s.modulate = Color(0.50, 0.34, 0.46, 1.0)
-			s.z_index = -26
-			_env_container.add_child(s)
+		for row in range(2):
+			for i in range(-1, 3):
+				var s := Sprite2D.new()
+				s.texture = sky_tex
+				s.centered = false
+				s.flip_h = (posmod(i, 2) == 1)
+				s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				s.position = Vector2(float(i) * 640.0, -360.0 + float(row) * 360.0)
+				s.modulate = Color(0.28, 0.22, 0.38, 1.0)
+				s.z_index = -26
+				_env_container.add_child(s)
+				_bg_scroll_layers.append({"node": s, "speed": 58.0, "span": 360.0, "base_y": -360.0})
 
-			var m := Sprite2D.new()
-			m.texture = mid_tex
-			m.centered = false
-			m.flip_h = (posmod(i, 2) == 1)
-			m.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			m.position = Vector2(i * 640.0, 38.0)
-			m.modulate = Color(0.40, 0.28, 0.38, 0.85)
-			m.z_index = -22
-			_env_container.add_child(m)
+				var m := Sprite2D.new()
+				m.texture = mid_tex
+				m.centered = false
+				m.flip_h = (posmod(i, 2) == 1)
+				m.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				m.position = Vector2(float(i) * 640.0, -360.0 + float(row) * 360.0)
+				m.modulate = Color(0.20, 0.16, 0.30, 0.82)
+				m.z_index = -22
+				_env_container.add_child(m)
+				_bg_scroll_layers.append({"node": m, "speed": 96.0, "span": 360.0, "base_y": -360.0})
 
 		var storm_rain := CPUParticles2D.new()
 		storm_rain.position = Vector2(320.0, -30.0)
 		storm_rain.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
 		storm_rain.emission_rect_extents = Vector2(540.0, 4.0)
-		storm_rain.amount = 40
-		storm_rain.lifetime = 0.8
-		storm_rain.direction = Vector2(-0.38, 1.0)
+		storm_rain.amount = 48
+		storm_rain.lifetime = 0.72
+		storm_rain.direction = Vector2(-0.28, 1.0)
 		storm_rain.spread = 4.0
 		storm_rain.gravity = Vector2.ZERO
-		storm_rain.initial_velocity_min = 410.0
-		storm_rain.initial_velocity_max = 520.0
-		storm_rain.color = Color(1.0, 0.52, 0.68, 0.38)
+		storm_rain.initial_velocity_min = 460.0
+		storm_rain.initial_velocity_max = 580.0
+		storm_rain.color = Color(0.68, 0.62, 0.88, 0.34)
 		storm_rain.z_index = 14
 		_env_container.add_child(storm_rain)
 
-		# 4 Outdoor Sky-Bridge Rooftop Decks with open storm abyss between every deck!
-		_build_industrial_platform(_platforms_container, Vector2(18.0, 264.0), 124.0, false, Color(0.28, 0.34, 0.46, 1.0), false)
-		_build_industrial_platform(_platforms_container, Vector2(186.0, 298.0), 112.0, true, Color(0.32, 0.36, 0.48, 1.0), false)
-		_build_industrial_platform(_platforms_container, Vector2(342.0, 298.0), 112.0, true, Color(0.32, 0.36, 0.48, 1.0), false)
-		_build_industrial_platform(_platforms_container, Vector2(498.0, 264.0), 124.0, false, Color(0.28, 0.34, 0.46, 1.0), false)
+		# 4 High-Altitude Rocket Hover Decks
+		_build_boss_hover_platform(_platforms_container, Vector2(18.0, 264.0), 124.0, false, 2)
+		_build_boss_hover_platform(_platforms_container, Vector2(186.0, 298.0), 112.0, true, 2)
+		_build_boss_hover_platform(_platforms_container, Vector2(342.0, 298.0), 112.0, true, 2)
+		_build_boss_hover_platform(_platforms_container, Vector2(498.0, 264.0), 124.0, false, 2)
 		_active_console_spots = [
 			Vector2(80.0, 264.0),
 			Vector2(560.0, 264.0),
@@ -375,49 +444,146 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 		]
 
 	else:
-		# STAGE 3 ARENA: APOCALYPTIC SHATTERED SKY-VOID (5 smaller floating islands over blazing crimson abyss!)
-		chasm.color = Color(0.09, 0.01, 0.04, 1.0)
+		# STAGE 3: APOCALYPTIC BLEAK ABYSS — darkest ominous crimson-black void, rushing ash & embers!
+		chasm.color = Color(0.02, 0.01, 0.02, 1.0)
 		var sky_tex := _tex_neon_sky
-		for i in range(-1, 3):
-			var s := Sprite2D.new()
-			s.texture = sky_tex
-			s.centered = false
-			s.flip_h = (posmod(i, 2) == 1)
-			s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			s.position = Vector2(i * 640.0, -10.0)
-			s.modulate = Color(0.95, 0.24, 0.38, 0.65)
-			s.z_index = -26
-			_env_container.add_child(s)
+		for row in range(2):
+			for i in range(-1, 3):
+				var s := Sprite2D.new()
+				s.texture = sky_tex
+				s.centered = false
+				s.flip_h = (posmod(i, 2) == 1)
+				s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				s.position = Vector2(float(i) * 640.0, -360.0 + float(row) * 360.0)
+				s.modulate = Color(0.24, 0.07, 0.12, 0.72)
+				s.z_index = -26
+				_env_container.add_child(s)
+				_bg_scroll_layers.append({"node": s, "speed": 118.0, "span": 360.0, "base_y": -360.0})
 
-		# Rising abyssal crimson embers from below the shattered islands!
-		var embers := CPUParticles2D.new()
-		embers.position = Vector2(320.0, 380.0)
-		embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-		embers.emission_rect_extents = Vector2(420.0, 10.0)
-		embers.amount = 26
-		embers.lifetime = 1.6
-		embers.direction = Vector2(0, -1)
-		embers.spread = 20.0
-		embers.gravity = Vector2(0, -40)
-		embers.initial_velocity_min = 60.0
-		embers.initial_velocity_max = 150.0
-		embers.scale_amount_min = 2.0
-		embers.scale_amount_max = 4.5
-		embers.color = Color(1.0, 0.18, 0.42, 0.85)
-		embers.z_index = -2
-		_env_container.add_child(embers)
+		# Dark ominous ash & crimson embers streaking downward fast during final climb
+		var ash := CPUParticles2D.new()
+		ash.position = Vector2(320.0, -30.0)
+		ash.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		ash.emission_rect_extents = Vector2(520.0, 6.0)
+		ash.amount = 38
+		ash.lifetime = 0.85
+		ash.direction = Vector2(-0.15, 1.0)
+		ash.spread = 8.0
+		ash.gravity = Vector2.ZERO
+		ash.initial_velocity_min = 380.0
+		ash.initial_velocity_max = 520.0
+		ash.scale_amount_min = 2.0
+		ash.scale_amount_max = 4.0
+		ash.color = Color(0.95, 0.20, 0.28, 0.52)
+		ash.z_index = -2
+		_env_container.add_child(ash)
 
-		# 5 Shattered High-Altitude Islands (every gap 28..50px -> tense yet 100% fair!)
-		_build_industrial_platform(_platforms_container, Vector2(20.0, 256.0), 104.0, false, Color(0.36, 0.22, 0.3, 1.0), false)
-		_build_industrial_platform(_platforms_container, Vector2(174.0, 292.0), 78.0, false, Color(0.38, 0.24, 0.32, 1.0), false)
-		_build_industrial_platform(_platforms_container, Vector2(280.0, 308.0), 80.0, true, Color(0.42, 0.24, 0.3, 1.0), false)
-		_build_industrial_platform(_platforms_container, Vector2(388.0, 292.0), 78.0, false, Color(0.38, 0.24, 0.32, 1.0), false)
-		_build_industrial_platform(_platforms_container, Vector2(516.0, 256.0), 104.0, false, Color(0.36, 0.22, 0.3, 1.0), false)
+		# 5 Shattered High-Altitude Rocket Hover Platforms
+		_build_boss_hover_platform(_platforms_container, Vector2(20.0, 256.0), 104.0, false, 3)
+		_build_boss_hover_platform(_platforms_container, Vector2(174.0, 292.0), 78.0, false, 3)
+		_build_boss_hover_platform(_platforms_container, Vector2(280.0, 308.0), 80.0, true, 3)
+		_build_boss_hover_platform(_platforms_container, Vector2(388.0, 292.0), 78.0, false, 3)
+		_build_boss_hover_platform(_platforms_container, Vector2(516.0, 256.0), 104.0, false, 3)
 		_active_console_spots = [
 			Vector2(72.0, 256.0),
 			Vector2(568.0, 256.0),
 			Vector2(320.0, 308.0),
 		]
+
+
+func _build_boss_hover_platform(parent_node: Node2D, top_left: Vector2, width: float, is_central_hazard: bool, _stage: int) -> void:
+	var holder := Node2D.new()
+	holder.position = top_left
+	holder.z_index = 1
+	parent_node.add_child(holder)
+
+	var vis := Node2D.new()
+	holder.add_child(vis)
+
+	# Clean metallic dark-slate hover platform (NO red stripe on the walking deck!)
+	var tex := _tex_hover_plat if _tex_hover_plat else (load("res://assets/sprites/bridge_hover_platform.png") as Texture2D)
+	if tex:
+		var sp := Sprite2D.new()
+		sp.texture = tex
+		sp.centered = false
+		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sp.scale = Vector2(width / 96.0, 0.92)
+		sp.position = Vector2(0.0, -1.0)
+		sp.modulate = Color(0.92, 0.96, 1.0, 1.0)
+		vis.add_child(sp)
+	else:
+		var deck := ColorRect.new()
+		deck.size = Vector2(width, 16.0)
+		deck.color = Color(0.22, 0.28, 0.38, 1.0)
+		vis.add_child(deck)
+
+	# Animated rocket thruster flames underneath the flying deck!
+	var nozzle_xs: Array[float] = [width * 0.24, width * 0.76]
+	if width >= 180.0:
+		nozzle_xs = [width * 0.18, width * 0.50, width * 0.82]
+
+	for ni in nozzle_xs.size():
+		var nx := nozzle_xs[ni]
+		var thruster_pos := Vector2(nx, 24.0)
+
+		# Outer fiery orange-red jet plume
+		var outer_flame := Polygon2D.new()
+		outer_flame.position = thruster_pos
+		outer_flame.polygon = PackedVector2Array([
+			Vector2(-7.5, 0.0), Vector2(7.5, 0.0), Vector2(4.0, 14.0), Vector2(0.0, 26.0), Vector2(-4.0, 14.0)
+		])
+		outer_flame.color = Color(1.0, 0.44, 0.10, 0.90)
+		outer_flame.z_index = -1
+		vis.add_child(outer_flame)
+
+		# Bright white-yellow rocket core flame
+		var core_flame := Polygon2D.new()
+		core_flame.position = thruster_pos
+		core_flame.polygon = PackedVector2Array([
+			Vector2(-4.2, 0.0), Vector2(4.2, 0.0), Vector2(2.0, 9.0), Vector2(0.0, 16.5), Vector2(-2.0, 9.0)
+		])
+		core_flame.color = Color(1.0, 0.95, 0.65, 0.98)
+		core_flame.z_index = 0
+		vis.add_child(core_flame)
+
+		_boss_rocket_flames.append({
+			"outer": outer_flame,
+			"core": core_flame,
+			"phase": float(ni) * 1.3 + top_left.x * 0.02,
+		})
+
+		# Subtle downward rocket spark trail
+		var exhaust := CPUParticles2D.new()
+		exhaust.position = thruster_pos + Vector2(0.0, 6.0)
+		exhaust.emitting = true
+		exhaust.amount = 6
+		exhaust.lifetime = 0.28
+		exhaust.direction = Vector2(0.0, 1.0)
+		exhaust.spread = 14.0
+		exhaust.gravity = Vector2.ZERO
+		exhaust.initial_velocity_min = 90.0
+		exhaust.initial_velocity_max = 155.0
+		exhaust.scale_amount_min = 1.6
+		exhaust.scale_amount_max = 3.0
+		exhaust.color = Color(1.0, 0.64, 0.22, 0.78)
+		exhaust.z_index = -2
+		vis.add_child(exhaust)
+
+	_boss_hover_decks.append({
+		"vis": vis,
+		"phase": top_left.x * 0.015,
+	})
+
+	var body := StaticBody2D.new()
+	body.collision_layer = 2
+	var col := CollisionShape2D.new()
+	var sh := RectangleShape2D.new()
+	sh.size = Vector2(width, 16.0)
+	col.shape = sh
+	col.one_way_collision = not is_central_hazard
+	col.position = top_left + Vector2(width * 0.5, 8.0)
+	body.add_child(col)
+	parent_node.add_child(body)
 
 
 func _build_industrial_platform(parent_node: Node2D, top_left: Vector2, width: float, is_central_hazard: bool, _deck_color: Color, show_top_lip: bool = true) -> void:
@@ -693,6 +859,35 @@ func _begin_phase(idx: int) -> void:
 
 func _process(delta: float) -> void:
 	_pulse_t += delta
+	# Animate flying rocket hover platforms, rocket flames, scrolling flight sky, and spinning saw barriers!
+	for d: Dictionary in _boss_hover_decks:
+		var vis := d["vis"] as Node2D
+		if is_instance_valid(vis):
+			vis.position.y = sin(_pulse_t * 4.2 + float(d["phase"])) * 1.6
+	for fl: Dictionary in _boss_rocket_flames:
+		var outer := fl["outer"] as Polygon2D
+		var core := fl["core"] as Polygon2D
+		var ph := float(fl["phase"])
+		var flick := sin(_pulse_t * 34.0 + ph) * 0.22 + cos(_pulse_t * 21.0 + ph) * 0.12
+		if is_instance_valid(outer):
+			outer.scale = Vector2(0.92 + flick * 0.25, 0.88 + flick)
+		if is_instance_valid(core):
+			core.scale = Vector2(0.94 + flick * 0.2, 0.90 + flick * 0.95)
+	if _intro_triggered:
+		for bl: Dictionary in _bg_scroll_layers:
+			var sp := bl["node"] as Node2D
+			if is_instance_valid(sp):
+				var span := float(bl["span"])
+				var base_y := float(bl["base_y"])
+				sp.position.y += float(bl["speed"]) * delta
+				if sp.position.y >= base_y + span * 2.0:
+					sp.position.y -= span * 2.0
+	if is_instance_valid(_left_barrier_vis) and _left_barrier_vis.visible:
+		for bi in _saw_blades.size():
+			var sb := _saw_blades[bi]
+			if is_instance_valid(sb):
+				sb.rotation += delta * (8.5 if bi % 2 == 0 else -8.5)
+
 	if _approach_arrow and _approach_arrow.visible:
 		_approach_arrow.position.y = CENTER_FLOOR_Y - 62.0 + sin(_pulse_t * 6.5) * 4.5
 	if _objective_arrow and _objective_arrow.visible and _console_node.visible:
