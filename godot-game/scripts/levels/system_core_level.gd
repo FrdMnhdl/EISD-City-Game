@@ -341,10 +341,10 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 	_env_container.add_child(chasm)
 
 	if stage == 1:
-		# STAGE 1: ASCENDING REACTOR SHAFT — moody dark slate sky, flying upward through reactor exhaust
-		chasm.color = Color(0.03, 0.04, 0.07, 1.0)
+		# STAGE 1: ASCENDING CYBER REACTOR SHAFT — crisp cool steel-blue industrial climb!
+		chasm.color = Color(0.04, 0.07, 0.12, 1.0)
 		var bg_tex := _tex_core_bg
-		for row in range(2):
+		for row in range(3):
 			for idx in range(-2, 2):
 				var bg := Sprite2D.new()
 				bg.texture = bg_tex
@@ -352,26 +352,50 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 				bg.flip_h = (posmod(idx, 2) == 1)
 				bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 				bg.position = Vector2(float(idx) * 640.0, -360.0 + float(row) * 360.0)
-				bg.modulate = Color(0.38, 0.42, 0.54, 1.0)
+				bg.modulate = Color(0.52, 0.64, 0.78, 1.0)
 				bg.z_index = -26
 				_env_container.add_child(bg)
-				_bg_scroll_layers.append({"node": bg, "speed": 42.0, "span": 360.0, "base_y": -360.0})
+				_bg_scroll_layers.append({"node": bg, "speed": 115.0, "wrap": 1080.0, "max_y": 720.0})
 
-		# Downward rushing wind/vapor streaks create ascending flight sensation
+		# Fast-scrolling vertical reactor shaft ribs/beams give strong upward flight sensation!
+		for rib_i in range(6):
+			var rib_row := Node2D.new()
+			rib_row.position = Vector2(0.0, -240.0 + float(rib_i) * 140.0)
+			rib_row.z_index = -18
+			_env_container.add_child(rib_row)
+			for side_x: float in [48.0, 566.0]:
+				var beam := ColorRect.new()
+				beam.position = Vector2(side_x, 0.0)
+				beam.size = Vector2(26.0, 12.0)
+				beam.color = Color(0.18, 0.28, 0.40, 0.85)
+				rib_row.add_child(beam)
+				var lamp := ColorRect.new()
+				lamp.position = Vector2(side_x + 6.0, 4.0)
+				lamp.size = Vector2(14.0, 4.0)
+				lamp.color = Color(0.16, 0.88, 0.96, 0.82)
+				rib_row.add_child(lamp)
+			var cross_strut := ColorRect.new()
+			cross_strut.position = Vector2(74.0, 4.0)
+			cross_strut.size = Vector2(492.0, 3.0)
+			cross_strut.color = Color(0.12, 0.20, 0.30, 0.35)
+			rib_row.add_child(cross_strut)
+			_bg_scroll_layers.append({"node": rib_row, "speed": 245.0, "wrap": 840.0, "max_y": 600.0})
+
+		# Rushing downward air/vapor speed-lines
 		var wind1 := CPUParticles2D.new()
 		wind1.position = Vector2(320.0, -30.0)
 		wind1.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-		wind1.emission_rect_extents = Vector2(460.0, 4.0)
-		wind1.amount = 24
-		wind1.lifetime = 1.1
+		wind1.emission_rect_extents = Vector2(320.0, 4.0)
+		wind1.amount = 34
+		wind1.lifetime = 0.85
 		wind1.direction = Vector2(0.0, 1.0)
-		wind1.spread = 3.0
+		wind1.spread = 2.0
 		wind1.gravity = Vector2.ZERO
-		wind1.initial_velocity_min = 240.0
-		wind1.initial_velocity_max = 360.0
-		wind1.scale_amount_min = 1.5
-		wind1.scale_amount_max = 3.0
-		wind1.color = Color(0.42, 0.56, 0.72, 0.28)
+		wind1.initial_velocity_min = 380.0
+		wind1.initial_velocity_max = 520.0
+		wind1.scale_amount_min = 1.6
+		wind1.scale_amount_max = 3.2
+		wind1.color = Color(0.55, 0.82, 0.98, 0.34)
 		wind1.z_index = -4
 		_env_container.add_child(wind1)
 
@@ -388,11 +412,10 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 		]
 
 	elif stage == 2:
-		# STAGE 2: DARKER STORM CLOUDS — brooding stormy slate-violet sky, heavy rain & lightning
-		chasm.color = Color(0.03, 0.02, 0.06, 1.0)
+		# STAGE 2: BROODING VIOLET-INDIGO STORM SKY — clearly broken out of the reactor into dark storm clouds!
+		chasm.color = Color(0.07, 0.04, 0.14, 1.0)
 		var sky_tex := _tex_neon_sky
-		var mid_tex := _tex_neon_mid
-		for row in range(2):
+		for row in range(3):
 			for i in range(-1, 3):
 				var s := Sprite2D.new()
 				s.texture = sky_tex
@@ -400,34 +423,40 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 				s.flip_h = (posmod(i, 2) == 1)
 				s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 				s.position = Vector2(float(i) * 640.0, -360.0 + float(row) * 360.0)
-				s.modulate = Color(0.28, 0.22, 0.38, 1.0)
+				s.modulate = Color(0.46, 0.34, 0.66, 0.92)
 				s.z_index = -26
 				_env_container.add_child(s)
-				_bg_scroll_layers.append({"node": s, "speed": 58.0, "span": 360.0, "base_y": -360.0})
+				_bg_scroll_layers.append({"node": s, "speed": 165.0, "wrap": 1080.0, "max_y": 720.0})
 
-				var m := Sprite2D.new()
-				m.texture = mid_tex
-				m.centered = false
-				m.flip_h = (posmod(i, 2) == 1)
-				m.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-				m.position = Vector2(float(i) * 640.0, -360.0 + float(row) * 360.0)
-				m.modulate = Color(0.20, 0.16, 0.30, 0.82)
-				m.z_index = -22
-				_env_container.add_child(m)
-				_bg_scroll_layers.append({"node": m, "speed": 96.0, "span": 360.0, "base_y": -360.0})
+		# Fast-rushing layered storm cloud banks flying downward past the arena!
+		for ci in range(7):
+			var cloud := Polygon2D.new()
+			var cx := 60.0 + float((ci * 137) % 520)
+			var cw := 110.0 + float((ci * 53) % 120)
+			cloud.position = Vector2(cx, -220.0 + float(ci) * 115.0)
+			cloud.polygon = PackedVector2Array([
+				Vector2(-cw * 0.5, 16.0), Vector2(-cw * 0.35, -8.0), Vector2(0.0, -18.0),
+				Vector2(cw * 0.35, -6.0), Vector2(cw * 0.5, 16.0)
+			])
+			cloud.color = Color(0.24, 0.18, 0.38, 0.58) if (ci % 2 == 0) else Color(0.32, 0.24, 0.50, 0.44)
+			cloud.z_index = -18
+			_env_container.add_child(cloud)
+			_bg_scroll_layers.append({"node": cloud, "speed": 290.0 + float(ci % 3) * 45.0, "wrap": 805.0, "max_y": 585.0})
 
 		var storm_rain := CPUParticles2D.new()
 		storm_rain.position = Vector2(320.0, -30.0)
 		storm_rain.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-		storm_rain.emission_rect_extents = Vector2(540.0, 4.0)
-		storm_rain.amount = 48
-		storm_rain.lifetime = 0.72
-		storm_rain.direction = Vector2(-0.28, 1.0)
-		storm_rain.spread = 4.0
+		storm_rain.emission_rect_extents = Vector2(400.0, 4.0)
+		storm_rain.amount = 56
+		storm_rain.lifetime = 0.68
+		storm_rain.direction = Vector2(-0.22, 1.0)
+		storm_rain.spread = 3.0
 		storm_rain.gravity = Vector2.ZERO
-		storm_rain.initial_velocity_min = 460.0
-		storm_rain.initial_velocity_max = 580.0
-		storm_rain.color = Color(0.68, 0.62, 0.88, 0.34)
+		storm_rain.initial_velocity_min = 520.0
+		storm_rain.initial_velocity_max = 660.0
+		storm_rain.scale_amount_min = 1.6
+		storm_rain.scale_amount_max = 3.0
+		storm_rain.color = Color(0.78, 0.72, 1.0, 0.42)
 		storm_rain.z_index = 14
 		_env_container.add_child(storm_rain)
 
@@ -444,10 +473,10 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 		]
 
 	else:
-		# STAGE 3: APOCALYPTIC BLEAK ABYSS — darkest ominous crimson-black void, rushing ash & embers!
-		chasm.color = Color(0.02, 0.01, 0.02, 1.0)
+		# STAGE 3: BLEAK BLOOD-ECLIPSE APOCALYPSE — darkest ominous crimson-black void, giant blood eclipse & raging ash!
+		chasm.color = Color(0.045, 0.008, 0.018, 1.0)
 		var sky_tex := _tex_neon_sky
-		for row in range(2):
+		for row in range(3):
 			for i in range(-1, 3):
 				var s := Sprite2D.new()
 				s.texture = sky_tex
@@ -455,26 +484,75 @@ func _build_arena_stage(stage: int, is_initial_walkin: bool = false) -> void:
 				s.flip_h = (posmod(i, 2) == 1)
 				s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 				s.position = Vector2(float(i) * 640.0, -360.0 + float(row) * 360.0)
-				s.modulate = Color(0.24, 0.07, 0.12, 0.72)
+				s.modulate = Color(0.54, 0.12, 0.18, 0.78)
 				s.z_index = -26
 				_env_container.add_child(s)
-				_bg_scroll_layers.append({"node": s, "speed": 118.0, "span": 360.0, "base_y": -360.0})
+				_bg_scroll_layers.append({"node": s, "speed": 240.0, "wrap": 1080.0, "max_y": 720.0})
+
+		# Giant ominous Blood Eclipse hanging high in the dark apocalyptic sky!
+		var eclipse_halo := Polygon2D.new()
+		eclipse_halo.position = Vector2(320.0, 88.0)
+		var h_pts := PackedVector2Array()
+		for k in 28:
+			var ang := (float(k) / 28.0) * TAU
+			h_pts.append(Vector2(cos(ang) * 98.0, sin(ang) * 98.0))
+		eclipse_halo.polygon = h_pts
+		eclipse_halo.color = Color(0.95, 0.14, 0.22, 0.24)
+		eclipse_halo.z_index = -25
+		_env_container.add_child(eclipse_halo)
+
+		var eclipse_ring := Polygon2D.new()
+		eclipse_ring.position = Vector2(320.0, 88.0)
+		var r_pts := PackedVector2Array()
+		for k in 28:
+			var ang := (float(k) / 28.0) * TAU
+			r_pts.append(Vector2(cos(ang) * 74.0, sin(ang) * 74.0))
+		eclipse_ring.polygon = r_pts
+		eclipse_ring.color = Color(1.0, 0.20, 0.26, 0.68)
+		eclipse_ring.z_index = -24
+		_env_container.add_child(eclipse_ring)
+
+		var eclipse_core := Polygon2D.new()
+		eclipse_core.position = Vector2(320.0, 88.0)
+		var c_pts := PackedVector2Array()
+		for k in 28:
+			var ang := (float(k) / 28.0) * TAU
+			c_pts.append(Vector2(cos(ang) * 66.0, sin(ang) * 66.0))
+		eclipse_core.polygon = c_pts
+		eclipse_core.color = Color(0.04, 0.008, 0.016, 0.98)
+		eclipse_core.z_index = -23
+		_env_container.add_child(eclipse_core)
+
+		# Fast-streaking dark smoke clouds flying downward
+		for ci in range(7):
+			var smoke := Polygon2D.new()
+			var cx := 55.0 + float((ci * 149) % 530)
+			var cw := 105.0 + float((ci * 61) % 115)
+			smoke.position = Vector2(cx, -220.0 + float(ci) * 115.0)
+			smoke.polygon = PackedVector2Array([
+				Vector2(-cw * 0.5, 14.0), Vector2(-cw * 0.3, -10.0), Vector2(0.0, -18.0),
+				Vector2(cw * 0.3, -8.0), Vector2(cw * 0.5, 14.0)
+			])
+			smoke.color = Color(0.24, 0.04, 0.08, 0.56) if (ci % 2 == 0) else Color(0.12, 0.02, 0.05, 0.64)
+			smoke.z_index = -18
+			_env_container.add_child(smoke)
+			_bg_scroll_layers.append({"node": smoke, "speed": 360.0 + float(ci % 3) * 50.0, "wrap": 805.0, "max_y": 585.0})
 
 		# Dark ominous ash & crimson embers streaking downward fast during final climb
 		var ash := CPUParticles2D.new()
 		ash.position = Vector2(320.0, -30.0)
 		ash.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-		ash.emission_rect_extents = Vector2(520.0, 6.0)
-		ash.amount = 38
-		ash.lifetime = 0.85
-		ash.direction = Vector2(-0.15, 1.0)
-		ash.spread = 8.0
+		ash.emission_rect_extents = Vector2(380.0, 6.0)
+		ash.amount = 48
+		ash.lifetime = 0.72
+		ash.direction = Vector2(-0.10, 1.0)
+		ash.spread = 6.0
 		ash.gravity = Vector2.ZERO
-		ash.initial_velocity_min = 380.0
-		ash.initial_velocity_max = 520.0
+		ash.initial_velocity_min = 480.0
+		ash.initial_velocity_max = 660.0
 		ash.scale_amount_min = 2.0
-		ash.scale_amount_max = 4.0
-		ash.color = Color(0.95, 0.20, 0.28, 0.52)
+		ash.scale_amount_max = 4.2
+		ash.color = Color(1.0, 0.24, 0.30, 0.62)
 		ash.z_index = -2
 		_env_container.add_child(ash)
 
@@ -776,10 +854,18 @@ func _run_boss_emergence_sequence() -> void:
 	# 1) IMMEDIATELY switch BGM to intense Boss Battle theme right when the boss appears!
 	AudioManager.play_bgm("boss_battle", 0.35)
 
-	# Seal arena flanks & rebuild Stage 1 with its real side gaps
+	# Seal arena flanks, drop left approach corridor far below as rocket decks take off, & rebuild Stage 1!
 	_left_lockdown_wall = _add_solid(self, Vector2(6.0, 180.0), Vector2(12.0, 420.0))
 	_left_barrier_vis.visible = true
 	_right_barrier_vis.visible = true
+	if is_instance_valid(_approach_platform_root) and _approach_platform_root.visible:
+		var drop_tw := create_tween().set_parallel(true)
+		drop_tw.tween_property(_approach_platform_root, "position:y", 420.0, 1.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		drop_tw.tween_property(_approach_platform_root, "modulate:a", 0.0, 0.9)
+		drop_tw.finished.connect(func() -> void:
+			if is_instance_valid(_approach_platform_root):
+				_approach_platform_root.visible = false
+		)
 	_build_arena_stage(1, false)
 
 	# 2) DRAMATIC CAMERA ZOOM-IN RIGHT ON THE RISING TITAN BOSS!
@@ -877,11 +963,9 @@ func _process(delta: float) -> void:
 		for bl: Dictionary in _bg_scroll_layers:
 			var sp := bl["node"] as Node2D
 			if is_instance_valid(sp):
-				var span := float(bl["span"])
-				var base_y := float(bl["base_y"])
 				sp.position.y += float(bl["speed"]) * delta
-				if sp.position.y >= base_y + span * 2.0:
-					sp.position.y -= span * 2.0
+				if sp.position.y >= float(bl["max_y"]):
+					sp.position.y -= float(bl["wrap"])
 	if is_instance_valid(_left_barrier_vis) and _left_barrier_vis.visible:
 		for bi in _saw_blades.size():
 			var sb := _saw_blades[bi]
@@ -916,8 +1000,10 @@ func _process(delta: float) -> void:
 	if _battle_active and _phase_index >= 1 and not GameState.reduce_flashing:
 		_storm_flash_timer -= delta
 		if _storm_flash_timer <= 0.0:
-			_storm_flash_timer = randf_range(3.5, 6.5)
-			_flash_screen(Color(0.85, 0.72, 1.0, 0.22), 0.28)
+			_storm_flash_timer = randf_range(2.8, 5.2)
+			var flash_col := Color(0.82, 0.70, 1.0, 0.24) if _phase_index == 1 else Color(1.0, 0.24, 0.30, 0.22)
+			_flash_screen(flash_col, 0.26)
+			_spawn_bg_lightning(_phase_index == 1)
 
 	# LETHAL ABYSS CHECK: Falling off the platforms kills the player & restarts boss from Phase 1!
 	if _battle_active and not _transitioning and not _handling_fall and not GameState.active_quiz_open:
@@ -932,6 +1018,30 @@ func _process(delta: float) -> void:
 				_trigger_next_continuous_attack()
 
 
+func _spawn_bg_lightning(is_violet: bool) -> void:
+	if not is_instance_valid(_env_container):
+		return
+	var bolt := Line2D.new()
+	var sx := randf_range(75.0, 565.0)
+	bolt.points = PackedVector2Array([
+		Vector2(sx, -40.0),
+		Vector2(sx + randf_range(-28.0, 28.0), 45.0),
+		Vector2(sx + randf_range(-36.0, 36.0), 130.0),
+		Vector2(sx + randf_range(-24.0, 24.0), 215.0),
+		Vector2(sx + randf_range(-32.0, 32.0), 320.0),
+	])
+	bolt.width = 3.2
+	bolt.default_color = Color(0.84, 0.72, 1.0, 0.92) if is_violet else Color(1.0, 0.36, 0.42, 0.90)
+	bolt.z_index = -16
+	_env_container.add_child(bolt)
+	var tw := create_tween()
+	tw.tween_property(bolt, "default_color:a", 0.0, 0.28)
+	tw.finished.connect(func() -> void:
+		if is_instance_valid(bolt):
+			bolt.queue_free()
+	)
+
+
 func _handle_abyss_fall() -> void:
 	_handle_boss_death_restart("TERJATUH KE JURANG! MENGULANG BOS DARI FASE 1...")
 
@@ -939,6 +1049,8 @@ func _handle_abyss_fall() -> void:
 func _handle_boss_death_restart(reason_text: String) -> void:
 	if _handling_fall:
 		return
+	if is_instance_valid(_approach_platform_root):
+		_approach_platform_root.visible = false
 	Engine.time_scale = 1.0
 	GameState.is_paused = false
 	get_tree().paused = false
