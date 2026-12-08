@@ -77,8 +77,15 @@ var _death_queued: bool = false
 var _transitioning: bool = false
 var _pulse_t: float = 0.0
 var _storm_flash_timer: float = 3.2
-var _flash_tween: Tween
-var _fade_tween: Tween
+enum DeathRestartState { NONE, HOLD, FADE_OUT, FADE_IN }
+var _death_restart_state: int = DeathRestartState.NONE
+var _death_restart_elapsed: float = 0.0
+var _death_restart_is_preboss: bool = false
+var _death_restart_started_msec: int = 0
+var _flash_active: bool = false
+var _flash_elapsed: float = 0.0
+var _flash_duration: float = 0.4
+var _flash_base_color: Color = Color(1.0, 0.2, 0.3, 0.0)
 
 
 func setup(p_cam: CameraRig, p_hud: HudController, p_dialogue: DialogueUI, p_quiz: QuizUI) -> void:
@@ -859,13 +866,10 @@ func _run_boss_emergence_sequence() -> void:
 	_left_barrier_vis.visible = true
 	_right_barrier_vis.visible = true
 	if is_instance_valid(_approach_platform_root) and _approach_platform_root.visible:
-		var drop_tw := create_tween().set_parallel(true)
+		var drop_tw := _approach_platform_root.create_tween().set_parallel(true)
 		drop_tw.tween_property(_approach_platform_root, "position:y", 420.0, 1.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		drop_tw.tween_property(_approach_platform_root, "modulate:a", 0.0, 0.9)
-		drop_tw.finished.connect(func() -> void:
-			if is_instance_valid(_approach_platform_root):
-				_approach_platform_root.visible = false
-		)
+		drop_tw.finished.connect(_approach_platform_root.hide)
 	_build_arena_stage(1, false)
 
 	# 2) DRAMATIC CAMERA ZOOM-IN RIGHT ON THE RISING TITAN BOSS!
@@ -944,33 +948,48 @@ func _begin_phase(idx: int) -> void:
 
 
 func _process(delta: float) -> void:
-	_pulse_t += delta
+	var dt := clampf(delta, 0.0, 0.1)
+	_pulse_t += dt
+
+	# Deterministic screen-flash decay (never relies on Tween signals that can pause/stall)
+	if _flash_active:
+		_flash_elapsed += dt
+		if is_instance_valid(_flash_rect):
+			var frac := clampf(1.0 - (_flash_elapsed / _flash_duration), 0.0, 1.0)
+			_flash_rect.color = Color(_flash_base_color.r, _flash_base_color.g, _flash_base_color.b, _flash_base_color.a * frac)
+		if _flash_elapsed >= _flash_duration:
+			_flash_active = false
+			if is_instance_valid(_flash_rect):
+				_flash_rect.color.a = 0.0
+
+	# Deterministic, zero-await death/restart state machine (immune to Tween/timer/pause deadlocks!)
+	if _death_restart_state != DeathRestartState.NONE:
+		_step_death_restart(dt)
+		return
+
 	# Animate flying rocket hover platforms, rocket flames, scrolling flight sky, and spinning saw barriers!
 	for d: Dictionary in _boss_hover_decks:
-		var vis := d["vis"] as Node2D
-		if is_instance_valid(vis):
-			vis.position.y = sin(_pulse_t * 4.2 + float(d["phase"])) * 1.6
+		if is_instance_valid(d["vis"]):
+			(d["vis"] as Node2D).position.y = sin(_pulse_t * 4.2 + float(d["phase"])) * 1.6
 	for fl: Dictionary in _boss_rocket_flames:
-		var outer := fl["outer"] as Polygon2D
-		var core := fl["core"] as Polygon2D
 		var ph := float(fl["phase"])
 		var flick := sin(_pulse_t * 34.0 + ph) * 0.22 + cos(_pulse_t * 21.0 + ph) * 0.12
-		if is_instance_valid(outer):
-			outer.scale = Vector2(0.92 + flick * 0.25, 0.88 + flick)
-		if is_instance_valid(core):
-			core.scale = Vector2(0.94 + flick * 0.2, 0.90 + flick * 0.95)
+		if is_instance_valid(fl["outer"]):
+			(fl["outer"] as Polygon2D).scale = Vector2(0.92 + flick * 0.25, 0.88 + flick)
+		if is_instance_valid(fl["core"]):
+			(fl["core"] as Polygon2D).scale = Vector2(0.94 + flick * 0.2, 0.90 + flick * 0.95)
 	if _intro_triggered:
 		for bl: Dictionary in _bg_scroll_layers:
-			var sp := bl["node"] as Node2D
-			if is_instance_valid(sp):
-				sp.position.y += float(bl["speed"]) * delta
+			if is_instance_valid(bl["node"]):
+				var sp := bl["node"] as Node2D
+				sp.position.y += float(bl["speed"]) * dt
 				if sp.position.y >= float(bl["max_y"]):
 					sp.position.y -= float(bl["wrap"])
 	if is_instance_valid(_left_barrier_vis) and _left_barrier_vis.visible:
 		for bi in _saw_blades.size():
 			var sb := _saw_blades[bi]
 			if is_instance_valid(sb):
-				sb.rotation += delta * (8.5 if bi % 2 == 0 else -8.5)
+				sb.rotation += dt * (8.5 if bi % 2 == 0 else -8.5)
 
 	if _approach_arrow and _approach_arrow.visible:
 		_approach_arrow.position.y = CENTER_FLOOR_Y - 62.0 + sin(_pulse_t * 6.5) * 4.5
@@ -1034,12 +1053,9 @@ func _spawn_bg_lightning(is_violet: bool) -> void:
 	bolt.default_color = Color(0.84, 0.72, 1.0, 0.92) if is_violet else Color(1.0, 0.36, 0.42, 0.90)
 	bolt.z_index = -16
 	_env_container.add_child(bolt)
-	var tw := create_tween()
+	var tw := bolt.create_tween()
 	tw.tween_property(bolt, "default_color:a", 0.0, 0.28)
-	tw.finished.connect(func() -> void:
-		if is_instance_valid(bolt):
-			bolt.queue_free()
-	)
+	tw.finished.connect(bolt.queue_free)
 
 
 func _handle_abyss_fall() -> void:
@@ -1047,13 +1063,19 @@ func _handle_abyss_fall() -> void:
 
 
 func _handle_boss_death_restart(reason_text: String) -> void:
-	if _handling_fall:
+	if _handling_fall or _death_restart_state != DeathRestartState.NONE:
 		return
 	if is_instance_valid(_approach_platform_root):
 		_approach_platform_root.visible = false
 	Engine.time_scale = 1.0
-	GameState.is_paused = false
-	get_tree().paused = false
+	if GameState.is_paused or get_tree().paused:
+		GameState.set_paused(false)
+	if quiz_ui and quiz_ui.is_quiz_open():
+		quiz_ui.close_quiz()
+	if dialogue_ui and GameState.active_dialogue_open:
+		dialogue_ui.call("_finish_dialogue")
+	# Keep level processing even if pause is toggled mid-death so restart can NEVER stall!
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_handling_fall = true
 	_death_queued = false
 	_battle_active = false
@@ -1062,7 +1084,8 @@ func _handle_boss_death_restart(reason_text: String) -> void:
 	_objective_arrow.visible = false
 	_player.controls_locked = true
 	_player.reset_virtual_inputs()
-	_boss.call("clear_active_attacks")
+	if is_instance_valid(_boss):
+		_boss.call("clear_active_attacks")
 
 	AudioManager.play_sfx("capture", -0.05)
 	if camera:
@@ -1073,47 +1096,95 @@ func _handle_boss_death_restart(reason_text: String) -> void:
 		hud.set_gameplay_controls_allowed(false)
 		hud.set_objective(reason_text)
 
-	await get_tree().create_timer(0.65, true, false, true).timeout
-	if not is_inside_tree():
-		return
+	_death_restart_is_preboss = false
+	_death_restart_state = DeathRestartState.HOLD
+	_death_restart_elapsed = 0.0
+	_death_restart_started_msec = Time.get_ticks_msec()
 
-	# Clean fade-to-black before restoring checkpoint!
-	if is_instance_valid(_death_fade_rect):
-		if _fade_tween and _fade_tween.is_valid():
-			_fade_tween.kill()
-		_fade_tween = create_tween()
-		_fade_tween.set_ignore_time_scale(true)
-		_fade_tween.tween_property(_death_fade_rect, "color:a", 1.0, 0.4)
-		await _fade_tween.finished
-		if not is_inside_tree():
-			return
 
+func _step_death_restart(dt: float) -> void:
+	Engine.time_scale = 1.0
+	if GameState.is_paused or get_tree().paused:
+		GameState.set_paused(false)
+	_death_restart_elapsed += dt
+	var wall_ms := Time.get_ticks_msec() - _death_restart_started_msec
+
+	if _death_restart_state == DeathRestartState.HOLD:
+		if _death_restart_elapsed >= 0.60 or wall_ms >= 900:
+			_death_restart_state = DeathRestartState.FADE_OUT
+			_death_restart_elapsed = 0.0
+	elif _death_restart_state == DeathRestartState.FADE_OUT:
+		var dur := 0.32 if _death_restart_is_preboss else 0.36
+		var a := clampf(_death_restart_elapsed / dur, 0.0, 1.0)
+		if is_instance_valid(_death_fade_rect):
+			_death_fade_rect.color.a = a
+		if _death_restart_elapsed >= dur or wall_ms >= 1500:
+			if is_instance_valid(_death_fade_rect):
+				_death_fade_rect.color.a = 1.0
+			if _death_restart_is_preboss:
+				_apply_preboss_checkpoint_reset()
+			else:
+				_apply_boss_phase1_reset()
+			_death_restart_state = DeathRestartState.FADE_IN
+			_death_restart_elapsed = 0.0
+	elif _death_restart_state == DeathRestartState.FADE_IN:
+		var dur := 0.32 if _death_restart_is_preboss else 0.36
+		var a := clampf(1.0 - (_death_restart_elapsed / dur), 0.0, 1.0)
+		if is_instance_valid(_death_fade_rect):
+			_death_fade_rect.color.a = a
+		if _death_restart_elapsed >= dur or wall_ms >= 2200:
+			_finish_death_restart()
+
+
+func _apply_boss_phase1_reset() -> void:
 	# FULL RESTART FROM PHASE 1 (3 Fresh Lives + Arena 1 + Boss Form 1 + 3 Shields!)
 	GameState.reset_lives()
-	_boss.call("reset_to_stage_one")
+	if is_instance_valid(_approach_platform_root):
+		_approach_platform_root.visible = false
+	if is_instance_valid(_boss):
+		_boss.call("reset_to_stage_one")
 	_build_arena_stage(1, false)
-	_player.position = Vector2(320.0, CENTER_FLOOR_Y - 12.0)
-	_player.velocity = Vector2.ZERO
-	_player.invulnerable_time = 1.2
+	if is_instance_valid(_player):
+		_player.position = Vector2(320.0, CENTER_FLOOR_Y - 12.0)
+		_player.velocity = Vector2.ZERO
+		_player.invulnerable_time = 1.2
+		_player.set("_hurt_anim_timer", 0.0)
 	if camera:
-		camera.tween_focus(Vector2(320.0, 180.0), Vector2(1.96, 1.96), 0.45)
+		camera.tween_focus(Vector2(320.0, 180.0), Vector2(1.96, 1.96), 0.40)
 
+
+func _apply_preboss_checkpoint_reset() -> void:
+	GameState.reset_lives()
+	var resp_x := -175.0 if _preboss_checkpoint_reached else -1040.0
+	if is_instance_valid(_player):
+		_player.position = Vector2(resp_x, SIDE_FLOOR_Y - 12.0)
+		_player.velocity = Vector2.ZERO
+		_player.invulnerable_time = 1.0
+		_player.set("_hurt_anim_timer", 0.0)
+
+
+func _finish_death_restart() -> void:
+	var was_preboss := _death_restart_is_preboss
 	if is_instance_valid(_death_fade_rect):
-		if _fade_tween and _fade_tween.is_valid():
-			_fade_tween.kill()
-		_fade_tween = create_tween()
-		_fade_tween.set_ignore_time_scale(true)
-		_fade_tween.tween_property(_death_fade_rect, "color:a", 0.0, 0.4)
-		await _fade_tween.finished
-		if not is_inside_tree():
-			return
-
+		_death_fade_rect.color.a = 0.0
+	_flash_active = false
+	if is_instance_valid(_flash_rect):
+		_flash_rect.color.a = 0.0
+	_death_restart_state = DeathRestartState.NONE
+	_death_restart_elapsed = 0.0
 	_handling_fall = false
-	_player.controls_locked = false
-	_battle_active = true
+	_death_queued = false
+	process_mode = Node.PROCESS_MODE_INHERIT
+	if is_instance_valid(_player):
+		_player.controls_locked = false
 	if hud:
 		hud.set_gameplay_controls_allowed(true)
-	_begin_phase(0)
+	if not was_preboss:
+		_battle_active = true
+		_begin_phase(0)
+	else:
+		if hud:
+			hud.set_objective("LEWATI KORIDOR REAKTOR MENUJU JEMBATAN INTI SYSTEM CORE!")
 
 
 func _trigger_next_continuous_attack() -> void:
@@ -1341,7 +1412,7 @@ func _run_evolution_transition(next_stage: int) -> void:
 
 
 func _on_player_hit_by_boss(_attack_name: String) -> void:
-	if _handling_fall or _death_queued or _transitioning or _player.invulnerable_time > 0.0:
+	if not _battle_active or _handling_fall or _death_queued or _transitioning or _death_restart_state != DeathRestartState.NONE or GameState.active_quiz_open or GameState.active_dialogue_open or _player.invulnerable_time > 0.0:
 		return
 	AudioManager.play_sfx("capture", 0.08)
 	if camera:
@@ -1350,7 +1421,7 @@ func _on_player_hit_by_boss(_attack_name: String) -> void:
 	_player.play_hurt(Vector2(kb_dir * 52.0, -125.0), 0.4)
 	if GameState.lose_life(1):
 		_death_queued = true
-		call_deferred("_handle_boss_death_restart", "NYAWA HABIS! MENGULANG PERTARUNGAN BOS DARI FASE 1...")
+		_handle_boss_death_restart("NYAWA HABIS! MENGULANG PERTARUNGAN BOS DARI FASE 1...")
 
 
 func _defeat_boss() -> void:
@@ -1630,7 +1701,7 @@ func _spawn_approach_hover_platform(center_pos: Vector2, width: float, move_rang
 
 
 func _on_approach_hazard_hit() -> void:
-	if _intro_triggered or _handling_fall or _death_queued or _player.invulnerable_time > 0.0:
+	if _intro_triggered or _handling_fall or _death_queued or _death_restart_state != DeathRestartState.NONE or _player.invulnerable_time > 0.0:
 		return
 	AudioManager.play_sfx("capture", 0.06)
 	if camera:
@@ -1638,13 +1709,16 @@ func _on_approach_hazard_hit() -> void:
 	_player.play_hurt(Vector2(-65.0, -125.0), 0.4)
 	if GameState.lose_life(1):
 		_death_queued = true
-		call_deferred("_handle_preboss_respawn", "NYAWA HABIS! MENGULANG DARI CHECKPOINT KORIDOR...")
+		_handle_preboss_respawn("NYAWA HABIS! MENGULANG DARI CHECKPOINT KORIDOR...")
 
 
 func _handle_preboss_respawn(msg: String) -> void:
-	if _handling_fall or _intro_triggered:
+	if _handling_fall or _intro_triggered or _death_restart_state != DeathRestartState.NONE:
 		return
 	Engine.time_scale = 1.0
+	if GameState.is_paused or get_tree().paused:
+		GameState.set_paused(false)
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_handling_fall = true
 	_death_queued = false
 	_player.controls_locked = true
@@ -1653,41 +1727,17 @@ func _handle_preboss_respawn(msg: String) -> void:
 	if hud:
 		hud.set_gameplay_controls_allowed(false)
 		hud.set_objective(msg)
-	if is_instance_valid(_death_fade_rect):
-		if _fade_tween and _fade_tween.is_valid():
-			_fade_tween.kill()
-		_fade_tween = create_tween()
-		_fade_tween.set_ignore_time_scale(true)
-		_fade_tween.tween_property(_death_fade_rect, "color:a", 1.0, 0.36)
-		await _fade_tween.finished
-		if not is_inside_tree():
-			return
-	GameState.reset_lives()
-	var resp_x := -175.0 if _preboss_checkpoint_reached else -1040.0
-	_player.position = Vector2(resp_x, SIDE_FLOOR_Y - 12.0)
-	_player.velocity = Vector2.ZERO
-	_player.invulnerable_time = 1.0
-	if is_instance_valid(_death_fade_rect):
-		if _fade_tween and _fade_tween.is_valid():
-			_fade_tween.kill()
-		_fade_tween = create_tween()
-		_fade_tween.set_ignore_time_scale(true)
-		_fade_tween.tween_property(_death_fade_rect, "color:a", 0.0, 0.36)
-		await _fade_tween.finished
-		if not is_inside_tree():
-			return
-	_handling_fall = false
-	_player.controls_locked = false
-	if hud:
-		hud.set_gameplay_controls_allowed(true)
+	_death_restart_is_preboss = true
+	_death_restart_state = DeathRestartState.FADE_OUT
+	_death_restart_elapsed = 0.0
+	_death_restart_started_msec = Time.get_ticks_msec()
 
 
 func _flash_screen(col: Color, duration: float = 0.4) -> void:
-	if not _flash_rect or GameState.reduce_flashing:
+	if not is_instance_valid(_flash_rect) or GameState.reduce_flashing:
 		return
-	if _flash_tween and _flash_tween.is_valid():
-		_flash_tween.kill()
+	_flash_base_color = col
+	_flash_duration = maxf(0.05, duration)
+	_flash_elapsed = 0.0
+	_flash_active = true
 	_flash_rect.color = col
-	_flash_tween = create_tween()
-	_flash_tween.set_ignore_time_scale(true)
-	_flash_tween.tween_property(_flash_rect, "color:a", 0.0, duration)

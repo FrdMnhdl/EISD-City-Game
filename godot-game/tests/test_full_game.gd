@@ -177,22 +177,33 @@ func test_boss_death_restart_and_time_scale(gs: Node) -> void:
 	cam.call("trigger_hit_stop", 0.08, 0.08)
 	assert_eq(Engine.time_scale, 1.0, "time_scale_remains_1_on_hit_stop")
 
-	# Simulate Stage 2 boss battle death at 1 HP via _on_player_hit_by_boss
+	# Verify lower thruster chassis exists (no cut-off waist)
+	var boss: Node = core.get("_boss")
+	var lower_chassis: Node = boss.get("_lower_chassis")
+	var thruster_flames: Array = boss.get("_thruster_flames")
+	assert_true(lower_chassis != null, "boss_has_lower_thruster_chassis")
+	assert_eq(thruster_flames.size(), 3, "boss_has_3_thruster_nozzles")
+
+	# Simulate Stage 2 boss battle death at 1 HP mid-attack + pause attempt during restart
 	core.set("_intro_triggered", true)
 	core.set("_battle_active", true)
 	core.set("_phase_index", 1)
-	var boss: Node = core.get("_boss")
 	boss.call("evolve_to_stage", 2)
+	boss.call("execute_energy_slam", 540.0)
+	await create_timer(0.55, true, false, true).timeout
 	gs.set("lives", 1)
-	core.call("_on_player_hit_by_boss", "Crossfire Cannon")
+	core.call("_on_player_hit_by_boss", "Energy Slam")
+	# Even if pause is triggered mid-death, deterministic state machine must NOT stall!
+	gs.call("set_paused", true)
 
-	# Wait for deferred _handle_boss_death_restart + 0.65s + 0.4s + 0.4s fade cycle
-	await create_timer(1.85, true, false, true).timeout
+	# Wait for deterministic 0.60s hold + 0.36s fade-out + 0.36s fade-in cycle
+	await create_timer(1.75, true, false, true).timeout
 	assert_eq(int(gs.get("lives")), 3, "boss_death_restart_restores_3_lives")
 	assert_eq(bool(core.get("_handling_fall")), false, "boss_death_restart_clears_handling_fall")
 	assert_eq(bool(core.get("_battle_active")), true, "boss_death_restart_resumes_battle")
 	assert_eq(int(core.get("_phase_index")), 0, "boss_death_restart_resets_to_phase_1")
 	assert_eq(int(boss.get("evolution_stage")), 1, "boss_death_restart_resets_boss_stage_1")
+	assert_eq(bool(gs.get("is_paused")), false, "boss_death_restart_not_stuck_paused")
 	assert_eq(Engine.time_scale, 1.0, "boss_death_restart_keeps_time_scale_1")
 
 	core.queue_free()

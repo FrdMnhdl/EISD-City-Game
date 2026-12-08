@@ -38,6 +38,15 @@ var _head_horns: Node2D
 var _eye_flares: Node2D
 var _aura_particles: CPUParticles2D
 
+# Lower Armored Hover-Thruster Chassis (eliminates floating cut-off torso in flying boss battle!)
+var _lower_chassis: Node2D
+var _lower_armor_root: Node2D
+var _pelvic_core_glow: Polygon2D
+var _lower_vent_glows: Array[Polygon2D] = []
+var _lower_conduit_glows: Array[Line2D] = []
+var _thruster_flames: Array[Dictionary] = []
+var _thruster_exhaust: CPUParticles2D
+
 var _shield_arcs: Array[Polygon2D] = []
 var _damage_sparks: CPUParticles2D
 var _emerge_steam: CPUParticles2D
@@ -71,6 +80,8 @@ func _build_articulated_titan() -> void:
 	_torso.scale = Vector2(1.14, 1.14)
 	_torso.z_index = -10
 	add_child(_torso)
+
+	_build_lower_thruster_chassis()
 
 	_cannon_strut_l = _make_arm_line(14.0, Color(0.18, 0.21, 0.27, 1.0), -8)
 	_cannon_strut_r = _make_arm_line(14.0, Color(0.18, 0.21, 0.27, 1.0), -8)
@@ -206,6 +217,277 @@ func _build_articulated_titan() -> void:
 
 	_refresh_shields()
 	_update_arm_linkages()
+	_update_lower_chassis_stage_visuals()
+
+
+func _build_lower_thruster_chassis() -> void:
+	_lower_chassis = Node2D.new()
+	_lower_chassis.name = "LowerThrusterChassis"
+	_lower_chassis.z_index = -11
+	add_child(_lower_chassis)
+
+	_lower_armor_root = Node2D.new()
+	_lower_chassis.add_child(_lower_armor_root)
+
+	var col_outline := Color(0.06, 0.08, 0.12, 1.0)
+	var col_dark := Color(0.14, 0.17, 0.24, 1.0)
+	var col_mid := Color(0.22, 0.27, 0.35, 1.0)
+	var col_hi := Color(0.32, 0.38, 0.48, 1.0)
+
+	# 1) Armored Waist Connector & Heavy Pelvic Skirt locking seamlessly onto bottom of torso (y = 118..188)
+	var waist_outline := Polygon2D.new()
+	waist_outline.polygon = PackedVector2Array([
+		Vector2(-86.0, 118.0), Vector2(86.0, 118.0),
+		Vector2(108.0, 144.0), Vector2(96.0, 174.0),
+		Vector2(44.0, 180.0), Vector2(0.0, 188.0),
+		Vector2(-44.0, 180.0), Vector2(-96.0, 174.0),
+		Vector2(-108.0, 144.0),
+	])
+	waist_outline.color = col_outline
+	_lower_armor_root.add_child(waist_outline)
+
+	var waist_plate := Polygon2D.new()
+	waist_plate.polygon = PackedVector2Array([
+		Vector2(-78.0, 122.0), Vector2(78.0, 122.0),
+		Vector2(98.0, 144.0), Vector2(88.0, 168.0),
+		Vector2(40.0, 174.0), Vector2(0.0, 180.0),
+		Vector2(-40.0, 174.0), Vector2(-88.0, 168.0),
+		Vector2(-98.0, 144.0),
+	])
+	waist_plate.color = col_dark
+	_lower_armor_root.add_child(waist_plate)
+
+	# Beveled angular hip-skirt armor wings (left & right) + heat-vent slits
+	for side: float in [-1.0, 1.0]:
+		var hip_wing := Polygon2D.new()
+		hip_wing.polygon = PackedVector2Array([
+			Vector2(side * 42.0, 128.0),
+			Vector2(side * 94.0, 144.0),
+			Vector2(side * 86.0, 166.0),
+			Vector2(side * 46.0, 168.0),
+		])
+		hip_wing.color = col_mid
+		_lower_armor_root.add_child(hip_wing)
+
+		var hip_bevel := Polygon2D.new()
+		hip_bevel.polygon = PackedVector2Array([
+			Vector2(side * 46.0, 130.0),
+			Vector2(side * 88.0, 144.0),
+			Vector2(side * 82.0, 150.0),
+			Vector2(side * 48.0, 138.0),
+		])
+		hip_bevel.color = col_hi
+		_lower_armor_root.add_child(hip_bevel)
+
+		# 2 glowing heat-vent slits per hip skirt
+		for vi in range(2):
+			var vy := 148.0 + float(vi) * 9.0
+			var vent := Polygon2D.new()
+			vent.polygon = PackedVector2Array([
+				Vector2(side * 54.0, vy),
+				Vector2(side * 80.0, vy + 2.0),
+				Vector2(side * 78.0, vy + 6.0),
+				Vector2(side * 52.0, vy + 4.0),
+			])
+			vent.color = Color(1.0, 0.48, 0.14, 0.92)
+			_lower_chassis.add_child(vent)
+			_lower_vent_glows.append(vent)
+
+		# Cyber-hydraulic stabilizer cable looping from lower waist to side booster pod
+		var cable_outer := Line2D.new()
+		cable_outer.width = 10.0
+		cable_outer.default_color = col_outline
+		cable_outer.joint_mode = Line2D.LINE_JOINT_ROUND
+		cable_outer.points = PackedVector2Array([
+			Vector2(side * 76.0, 124.0),
+			Vector2(side * 116.0, 140.0),
+			Vector2(side * 102.0, 168.0),
+		])
+		_lower_armor_root.add_child(cable_outer)
+
+		var cable_glow := Line2D.new()
+		cable_glow.width = 3.5
+		cable_glow.default_color = Color(1.0, 0.50, 0.14, 0.88)
+		cable_glow.joint_mode = Line2D.LINE_JOINT_ROUND
+		cable_glow.points = cable_outer.points
+		_lower_chassis.add_child(cable_glow)
+		_lower_conduit_glows.append(cable_glow)
+
+	# Central armored pelvic shield + glowing energy stabilizer core
+	var center_shield := Polygon2D.new()
+	center_shield.polygon = PackedVector2Array([
+		Vector2(-32.0, 126.0), Vector2(32.0, 126.0),
+		Vector2(26.0, 174.0), Vector2(0.0, 184.0), Vector2(-26.0, 174.0),
+	])
+	center_shield.color = col_mid
+	_lower_armor_root.add_child(center_shield)
+
+	var shield_hi := Polygon2D.new()
+	shield_hi.polygon = PackedVector2Array([
+		Vector2(-24.0, 130.0), Vector2(24.0, 130.0),
+		Vector2(20.0, 140.0), Vector2(-20.0, 140.0),
+	])
+	shield_hi.color = col_hi
+	_lower_armor_root.add_child(shield_hi)
+
+	_pelvic_core_glow = Polygon2D.new()
+	_pelvic_core_glow.polygon = PackedVector2Array([
+		Vector2(-10.0, 144.0), Vector2(10.0, 144.0),
+		Vector2(6.0, 170.0), Vector2(0.0, 176.0), Vector2(-6.0, 170.0),
+	])
+	_pelvic_core_glow.color = Color(1.0, 0.56, 0.14, 0.96)
+	_lower_chassis.add_child(_pelvic_core_glow)
+
+	# 2) Triple Heavy Rocket-Thruster Bell Nozzles (1 giant main central + 2 angled side booster pods)
+	var thruster_specs := [
+		{"pos": Vector2(0.0, 178.0), "rot": 0.0, "top_w": 30.0, "bot_w": 42.0, "h": 30.0, "flame_w": 38.0, "flame_len": 106.0, "phase": 0.0},
+		{"pos": Vector2(-82.0, 166.0), "rot": 0.18, "top_w": 18.0, "bot_w": 26.0, "h": 26.0, "flame_w": 22.0, "flame_len": 72.0, "phase": 1.7},
+		{"pos": Vector2(82.0, 166.0), "rot": -0.18, "top_w": 18.0, "bot_w": 26.0, "h": 26.0, "flame_w": 22.0, "flame_len": 72.0, "phase": 3.4},
+	]
+	for spec: Dictionary in thruster_specs:
+		var pod := Node2D.new()
+		pod.position = spec["pos"]
+		pod.rotation = float(spec["rot"])
+		_lower_chassis.add_child(pod)
+
+		var tw := float(spec["top_w"])
+		var bw := float(spec["bot_w"])
+		var nh := float(spec["h"])
+		var fw := float(spec["flame_w"])
+		var fl := float(spec["flame_len"])
+
+		# Outer fiery jet plume (drawn behind nozzle mouth)
+		var outer_flame := Polygon2D.new()
+		outer_flame.position = Vector2(0.0, nh - 3.0)
+		outer_flame.polygon = PackedVector2Array([
+			Vector2(-fw, 0.0), Vector2(fw, 0.0),
+			Vector2(fw * 0.55, fl * 0.58), Vector2(0.0, fl),
+			Vector2(-fw * 0.55, fl * 0.58),
+		])
+		outer_flame.color = Color(1.0, 0.38, 0.08, 0.72)
+		outer_flame.z_index = -2
+		pod.add_child(outer_flame)
+
+		# Mid plasma cone
+		var mid_flame := Polygon2D.new()
+		mid_flame.position = Vector2(0.0, nh - 3.0)
+		mid_flame.polygon = PackedVector2Array([
+			Vector2(-fw * 0.68, 0.0), Vector2(fw * 0.68, 0.0),
+			Vector2(fw * 0.34, fl * 0.48), Vector2(0.0, fl * 0.78),
+			Vector2(-fw * 0.34, fl * 0.48),
+		])
+		mid_flame.color = Color(1.0, 0.62, 0.16, 0.92)
+		mid_flame.z_index = -1
+		pod.add_child(mid_flame)
+
+		# Blinding hot inner plasma core
+		var core_flame := Polygon2D.new()
+		core_flame.position = Vector2(0.0, nh - 3.0)
+		core_flame.polygon = PackedVector2Array([
+			Vector2(-fw * 0.38, 0.0), Vector2(fw * 0.38, 0.0),
+			Vector2(fw * 0.16, fl * 0.34), Vector2(0.0, fl * 0.52),
+			Vector2(-fw * 0.16, fl * 0.34),
+		])
+		core_flame.color = Color(1.0, 0.96, 0.74, 0.98)
+		core_flame.z_index = 0
+		pod.add_child(core_flame)
+
+		# Heavy armored nozzle bell housing
+		var bell_out := Polygon2D.new()
+		bell_out.polygon = PackedVector2Array([
+			Vector2(-tw - 4.0, 0.0), Vector2(tw + 4.0, 0.0),
+			Vector2(bw + 4.0, nh), Vector2(-bw - 4.0, nh),
+		])
+		bell_out.color = col_outline
+		pod.add_child(bell_out)
+
+		var bell_body := Polygon2D.new()
+		bell_body.polygon = PackedVector2Array([
+			Vector2(-tw, 2.0), Vector2(tw, 2.0),
+			Vector2(bw, nh - 3.0), Vector2(-bw, nh - 3.0),
+		])
+		bell_body.color = col_mid
+		pod.add_child(bell_body)
+
+		var bell_rib := Polygon2D.new()
+		bell_rib.polygon = PackedVector2Array([
+			Vector2(-tw - 2.0, nh * 0.42), Vector2(tw + 2.0, nh * 0.42),
+			Vector2(tw + 5.0, nh * 0.62), Vector2(-tw - 5.0, nh * 0.62),
+		])
+		bell_rib.color = col_hi
+		pod.add_child(bell_rib)
+
+		var nozzle_lip := Polygon2D.new()
+		nozzle_lip.polygon = PackedVector2Array([
+			Vector2(-bw + 4.0, nh - 5.0), Vector2(bw - 4.0, nh - 5.0),
+			Vector2(bw - 2.0, nh), Vector2(-bw + 2.0, nh),
+		])
+		nozzle_lip.color = Color(1.0, 0.74, 0.34, 0.95)
+		pod.add_child(nozzle_lip)
+
+		_thruster_flames.append({
+			"outer": outer_flame,
+			"mid": mid_flame,
+			"core": core_flame,
+			"lip": nozzle_lip,
+			"phase": float(spec["phase"]),
+		})
+
+	# Continuous downward plasma exhaust sparks from the giant thruster assembly
+	_thruster_exhaust = CPUParticles2D.new()
+	_thruster_exhaust.position = Vector2(0.0, 206.0)
+	_thruster_exhaust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_thruster_exhaust.emission_rect_extents = Vector2(92.0, 6.0)
+	_thruster_exhaust.emitting = true
+	_thruster_exhaust.amount = 28
+	_thruster_exhaust.lifetime = 0.42
+	_thruster_exhaust.direction = Vector2(0.0, 1.0)
+	_thruster_exhaust.spread = 16.0
+	_thruster_exhaust.gravity = Vector2.ZERO
+	_thruster_exhaust.initial_velocity_min = 160.0
+	_thruster_exhaust.initial_velocity_max = 280.0
+	_thruster_exhaust.scale_amount_min = 2.2
+	_thruster_exhaust.scale_amount_max = 4.6
+	_thruster_exhaust.color = Color(1.0, 0.58, 0.18, 0.85)
+	_thruster_exhaust.z_index = -3
+	_lower_chassis.add_child(_thruster_exhaust)
+
+
+func _update_lower_chassis_stage_visuals() -> void:
+	var outer_col := Color(1.0, 0.38, 0.08, 0.72)
+	var mid_col := Color(1.0, 0.62, 0.16, 0.92)
+	var core_col := Color(1.0, 0.96, 0.74, 0.98)
+	var vent_col := Color(1.0, 0.50, 0.14, 0.92)
+	if evolution_stage == 2:
+		outer_col = Color(1.0, 0.18, 0.10, 0.80)
+		mid_col = Color(1.0, 0.40, 0.12, 0.96)
+		core_col = Color(1.0, 0.92, 0.68, 1.0)
+		vent_col = Color(1.0, 0.24, 0.14, 0.96)
+	elif evolution_stage >= 3:
+		outer_col = Color(0.95, 0.10, 0.48, 0.84)
+		mid_col = Color(1.0, 0.22, 0.58, 0.96)
+		core_col = Color(1.0, 0.88, 0.98, 1.0)
+		vent_col = Color(1.0, 0.16, 0.48, 0.98)
+	if is_instance_valid(_pelvic_core_glow):
+		_pelvic_core_glow.color = mid_col
+	for v in _lower_vent_glows:
+		if is_instance_valid(v):
+			v.color = vent_col
+	for c in _lower_conduit_glows:
+		if is_instance_valid(c):
+			c.default_color = vent_col
+	for fl: Dictionary in _thruster_flames:
+		if is_instance_valid(fl["outer"]):
+			(fl["outer"] as Polygon2D).color = outer_col
+		if is_instance_valid(fl["mid"]):
+			(fl["mid"] as Polygon2D).color = mid_col
+		if is_instance_valid(fl["core"]):
+			(fl["core"] as Polygon2D).color = core_col
+		if is_instance_valid(fl["lip"]):
+			(fl["lip"] as Polygon2D).color = mid_col
+	if is_instance_valid(_thruster_exhaust):
+		_thruster_exhaust.color = mid_col
+		_thruster_exhaust.emitting = not is_defeated
 
 
 func _build_evolution_layers() -> void:
@@ -432,10 +714,13 @@ func evolve_to_stage(stage: int) -> void:
 		_arm_l_inner.default_color = Color(1.0, 0.2, 0.2, 1.0)
 		_arm_r_inner.default_color = Color(1.0, 0.2, 0.2, 1.0)
 		_core_halo.color = Color(1.0, 0.24, 0.12, 0.55)
+		_update_lower_chassis_stage_visuals()
 		var tw := create_tween().set_parallel(true)
 		tw.tween_property(self, "scale", Vector2(1.06, 1.06), 0.75).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		for part: Sprite2D in [_torso, _head, _hand_l, _hand_r, _cannon_l, _cannon_r]:
 			tw.tween_property(part, "modulate", _base_tint, 0.65)
+		if is_instance_valid(_lower_armor_root):
+			tw.tween_property(_lower_armor_root, "modulate", _base_tint, 0.65)
 		await tw.finished
 	elif evolution_stage == 3:
 		_base_tint = Color(0.92, 0.44, 0.62, 1.0)
@@ -450,10 +735,13 @@ func evolve_to_stage(stage: int) -> void:
 		_arm_l_inner.default_color = Color(1.0, 0.12, 0.45, 1.0)
 		_arm_r_inner.default_color = Color(1.0, 0.12, 0.45, 1.0)
 		_core_halo.color = Color(1.0, 0.12, 0.42, 0.72)
+		_update_lower_chassis_stage_visuals()
 		var tw := create_tween().set_parallel(true)
 		tw.tween_property(self, "scale", Vector2(1.12, 1.12), 0.85).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		for part: Sprite2D in [_torso, _head, _hand_l, _hand_r, _cannon_l, _cannon_r]:
 			tw.tween_property(part, "modulate", _base_tint, 0.7)
+		if is_instance_valid(_lower_armor_root):
+			tw.tween_property(_lower_armor_root, "modulate", _base_tint, 0.7)
 		await tw.finished
 
 
@@ -483,6 +771,8 @@ func reset_to_stage_one() -> void:
 	_core_halo.color = Color(1.0, 0.45, 0.08, 0.3)
 	for part: Sprite2D in [_torso, _head, _core, _hand_l, _hand_r, _cannon_l, _cannon_r]:
 		part.modulate = Color.WHITE
+	if is_instance_valid(_lower_armor_root):
+		_lower_armor_root.modulate = Color.WHITE
 	_head.position = _head_rest
 	_hand_l.position = _hand_l_rest
 	_hand_r.position = _hand_r_rest
@@ -490,6 +780,7 @@ func reset_to_stage_one() -> void:
 	_cannon_r.position = _cannon_r_rest
 	_refresh_shields()
 	_update_arm_linkages()
+	_update_lower_chassis_stage_visuals()
 
 
 func set_overheated_visual(overheated: bool) -> void:
@@ -517,6 +808,18 @@ func _process(delta: float) -> void:
 	var breath := sin(_t * (2.1 + evolution_stage * 0.45)) * breath_amp
 	if _torso:
 		_torso.position.y = _torso_rest.y + breath
+	if is_instance_valid(_lower_chassis):
+		_lower_chassis.position.y = breath
+		var stage_boost := 1.0 if evolution_stage == 1 else (1.22 if evolution_stage == 2 else 1.38)
+		for fl: Dictionary in _thruster_flames:
+			var ph := float(fl["phase"])
+			var flick := sin(_t * 36.0 + ph) * 0.18 + cos(_t * 23.0 + ph) * 0.10
+			if is_instance_valid(fl["outer"]):
+				(fl["outer"] as Polygon2D).scale = Vector2(0.94 + flick * 0.22, (0.92 + flick) * stage_boost)
+			if is_instance_valid(fl["mid"]):
+				(fl["mid"] as Polygon2D).scale = Vector2(0.95 + flick * 0.18, (0.94 + flick * 0.9) * stage_boost)
+			if is_instance_valid(fl["core"]):
+				(fl["core"] as Polygon2D).scale = Vector2(0.96 + flick * 0.14, (0.95 + flick * 0.8) * stage_boost)
 	if _core:
 		_core.position.y = -2.0 + breath
 		_core.rotation += delta * _core_spin_speed
@@ -569,6 +872,8 @@ func break_defense_layer() -> void:
 	var tw := create_tween().set_parallel(true)
 	for part: Sprite2D in [_torso, _head, _core, _hand_l, _hand_r, _cannon_l, _cannon_r]:
 		tw.tween_property(part, "modulate", Color(0.25, 1.0, 0.88, 1.0), 0.09)
+	if is_instance_valid(_lower_armor_root):
+		tw.tween_property(_lower_armor_root, "modulate", Color(0.25, 1.0, 0.88, 1.0), 0.09)
 	tw.tween_property(_head, "position:y", _head_rest.y - 16.0, 0.12)
 	tw.tween_property(_hand_l, "position:x", _hand_l_rest.x - 28.0, 0.14)
 	tw.tween_property(_hand_r, "position:x", _hand_r_rest.x + 28.0, 0.14)
@@ -579,6 +884,8 @@ func break_defense_layer() -> void:
 	var rec := create_tween().set_parallel(true)
 	for part: Sprite2D in [_torso, _head, _hand_l, _hand_r, _cannon_l, _cannon_r]:
 		rec.tween_property(part, "modulate", _base_tint, 0.25)
+	if is_instance_valid(_lower_armor_root):
+		rec.tween_property(_lower_armor_root, "modulate", _base_tint, 0.25)
 	rec.tween_property(_core, "modulate", Color.WHITE, 0.25)
 	await rec.finished
 	if not is_inside_tree():
@@ -647,6 +954,14 @@ func play_chain_explosion_destruction() -> void:
 	collapse_tw.tween_property(_hand_r, "position", _hand_r_rest + Vector2(18.0, 28.0), 0.72)
 	for part: Sprite2D in [_torso, _head, _hand_l, _hand_r, _cannon_l, _cannon_r]:
 		collapse_tw.tween_property(part, "modulate", Color(0.55, 0.62, 0.72, 1.0), 0.72)
+	if is_instance_valid(_lower_armor_root):
+		collapse_tw.tween_property(_lower_armor_root, "modulate", Color(0.55, 0.62, 0.72, 1.0), 0.72)
+	if is_instance_valid(_thruster_exhaust):
+		_thruster_exhaust.emitting = false
+	for fl: Dictionary in _thruster_flames:
+		for key: String in ["outer", "mid", "core"]:
+			if is_instance_valid(fl[key]):
+				collapse_tw.tween_property(fl[key], "scale", Vector2(0.0, 0.0), 0.45)
 	collapse_tw.tween_property(_core, "modulate", Color(0.25, 1.0, 0.92, 1.0), 0.75)
 	collapse_tw.tween_property(_core_halo, "color", Color(0.0, 0.94, 0.85, 0.55), 0.75)
 	await collapse_tw.finished
@@ -680,17 +995,15 @@ func _spawn_explosion_burst(local_pos: Vector2, radius: float, fiery: bool) -> v
 		_burst_particles.restart()
 		_burst_particles.emitting = true
 
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(flash, "scale", Vector2(radius, radius), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(flash, "modulate:a", 0.0, 0.26)
-	tw.tween_property(ring, "scale", Vector2(1.45, 1.45), 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(ring, "modulate:a", 0.0, 0.42)
-	tw.finished.connect(func() -> void:
-		if is_instance_valid(flash):
-			flash.queue_free()
-		if is_instance_valid(ring):
-			ring.queue_free()
-	)
+	var tw_f := flash.create_tween().set_parallel(true)
+	tw_f.tween_property(flash, "scale", Vector2(radius, radius), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw_f.tween_property(flash, "modulate:a", 0.0, 0.26)
+	tw_f.finished.connect(flash.queue_free)
+
+	var tw_r := ring.create_tween().set_parallel(true)
+	tw_r.tween_property(ring, "scale", Vector2(1.45, 1.45), 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw_r.tween_property(ring, "modulate:a", 0.0, 0.42)
+	tw_r.finished.connect(ring.queue_free)
 
 
 func clear_active_attacks() -> void:
@@ -704,10 +1017,12 @@ func clear_active_attacks() -> void:
 func _new_attack_scope(ttl_secs: float) -> Node2D:
 	var scope := Node2D.new()
 	_attack_layer.add_child(scope)
-	get_tree().create_timer(ttl_secs).timeout.connect(func() -> void:
-		if is_instance_valid(scope):
-			scope.queue_free()
-	)
+	var ttl := Timer.new()
+	ttl.one_shot = true
+	ttl.wait_time = maxf(0.1, ttl_secs)
+	ttl.timeout.connect(scope.queue_free)
+	scope.add_child(ttl)
+	ttl.start()
 	return scope
 
 
@@ -816,25 +1131,35 @@ func execute_core_laser(target_world_x: float) -> void:
 	impact_dome.z_index = 7
 	scope.add_child(impact_dome)
 
-	var pulse_tw := create_tween().set_loops(4)
+	var pulse_tw := mid_beam.create_tween().set_loops(4)
 	pulse_tw.tween_property(mid_beam, "modulate:a", 0.82, 0.07)
 	pulse_tw.tween_property(mid_beam, "modulate:a", 1.0, 0.07)
 
 	_spawn_explosion_burst(floor_target + Vector2(0.0, -6.0), 42.0, evolution_stage < 3)
 	var hurt := _spawn_hurt_area(Vector2(local_tx, floor_local_y - 36.0), Vector2(beam_w - 8.0, 88.0), "Core Laser", scope)
 	await get_tree().create_timer(0.62).timeout
-	if not is_inside_tree() or epoch != _attack_epoch:
+	if not is_inside_tree() or not is_attacking or epoch != _attack_epoch:
 		if is_instance_valid(scope):
 			scope.queue_free()
 		return
 
 	if is_instance_valid(hurt):
 		hurt.queue_free()
-	var fade_tw := create_tween().set_parallel(true)
-	for n: CanvasItem in [outer_beam, mid_beam, hot_beam, muzzle_ring, muzzle_core, impact_dome]:
-		if is_instance_valid(n):
-			fade_tw.tween_property(n, "modulate:a", 0.0, 0.16)
-	await fade_tw.finished
+	if is_instance_valid(scope):
+		var fade_tw := scope.create_tween().set_parallel(true)
+		var added_fade := false
+		for n in [outer_beam, mid_beam, hot_beam, muzzle_ring, muzzle_core, impact_dome]:
+			if is_instance_valid(n):
+				fade_tw.tween_property(n, "modulate:a", 0.0, 0.16)
+				added_fade = true
+		if added_fade:
+			await fade_tw.finished
+		else:
+			fade_tw.kill()
+	if not is_inside_tree() or epoch != _attack_epoch:
+		if is_instance_valid(scope):
+			scope.queue_free()
+		return
 	if is_instance_valid(scope):
 		scope.queue_free()
 
@@ -897,14 +1222,19 @@ func execute_ground_shockwave() -> void:
 		scope.add_child(w)
 
 	var travel_t := 1.45 - (evolution_stage - 1) * 0.14
-	var wave_tw := create_tween().set_parallel(true)
+	var wave_tw := scope.create_tween().set_parallel(true)
 	wave_tw.tween_property(wave_l, "position:x", -340.0, travel_t)
 	wave_tw.tween_property(wave_r, "position:x", 340.0, travel_t)
 	wave_tw.tween_property(upper_wave_l, "position:x", -340.0, travel_t)
 	wave_tw.tween_property(upper_wave_r, "position:x", 340.0, travel_t)
-	wave_tw.tween_property(_hand_l, "modulate", _base_tint, 0.42)
-	wave_tw.tween_property(_hand_r, "modulate", _base_tint, 0.42)
-	await wave_tw.finished
+	var hand_rec := create_tween().set_parallel(true)
+	hand_rec.tween_property(_hand_l, "modulate", _base_tint, 0.42)
+	hand_rec.tween_property(_hand_r, "modulate", _base_tint, 0.42)
+	await get_tree().create_timer(travel_t).timeout
+	if not is_inside_tree() or not is_attacking or epoch != _attack_epoch:
+		if is_instance_valid(scope):
+			scope.queue_free()
+		return
 
 	if is_instance_valid(scope):
 		scope.queue_free()
@@ -1024,13 +1354,27 @@ func execute_energy_slam(target_world_x: float) -> void:
 	_spawn_explosion_burst(Vector2(local_tx, floor_y - 6.0), 46.0, evolution_stage < 3)
 	var hurt := _spawn_hurt_area(Vector2(local_tx, floor_y - 44.0), Vector2(zone_w - 10.0, 96.0), "Energy Slam", scope)
 	await get_tree().create_timer(0.3).timeout
+	if not is_inside_tree() or not is_attacking or epoch != _attack_epoch:
+		if is_instance_valid(scope):
+			scope.queue_free()
+		return
 	if is_instance_valid(hurt):
 		hurt.queue_free()
-	var fade := create_tween().set_parallel(true)
-	for n: CanvasItem in [b_aura, b_mid, b_core, muzzle_orb]:
-		if is_instance_valid(n):
-			fade.tween_property(n, "modulate:a", 0.0, 0.18)
-	await fade.finished
+	if is_instance_valid(scope):
+		var fade := scope.create_tween().set_parallel(true)
+		var added_fade := false
+		for n in [b_aura, b_mid, b_core, muzzle_orb]:
+			if is_instance_valid(n):
+				fade.tween_property(n, "modulate:a", 0.0, 0.18)
+				added_fade = true
+		if added_fade:
+			await fade.finished
+		else:
+			fade.kill()
+	if not is_inside_tree() or epoch != _attack_epoch:
+		if is_instance_valid(scope):
+			scope.queue_free()
+		return
 	if is_instance_valid(scope):
 		scope.queue_free()
 
@@ -1104,6 +1448,10 @@ func execute_crossfire_cannon_barrage() -> void:
 		await get_tree().create_timer(0.28).timeout
 		if is_instance_valid(salvo_scope):
 			salvo_scope.queue_free()
+		if not is_inside_tree() or not is_attacking or epoch != _attack_epoch:
+			if is_instance_valid(scope):
+				scope.queue_free()
+			return
 
 	if is_instance_valid(scope):
 		scope.queue_free()
@@ -1111,6 +1459,8 @@ func execute_crossfire_cannon_barrage() -> void:
 	rec.tween_property(_cannon_l, "modulate", _base_tint, 0.28)
 	rec.tween_property(_cannon_r, "modulate", _base_tint, 0.28)
 	await rec.finished
+	if not is_inside_tree():
+		return
 	if epoch == _attack_epoch:
 		is_attacking = false
 		attack_finished.emit()
