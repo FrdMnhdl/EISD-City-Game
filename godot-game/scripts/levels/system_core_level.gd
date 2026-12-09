@@ -1278,9 +1278,11 @@ func _open_boss_quiz() -> void:
 func _on_quiz_wrong(question_id: String, _selected: String) -> void:
 	if _phase_index >= QUESTIONS.size() or question_id != QUESTIONS[_phase_index]:
 		return
-	await get_tree().create_timer(0.65).timeout
+	await get_tree().create_timer(0.68).timeout
 	if not is_inside_tree() or _transitioning or _handling_fall:
 		return
+	if quiz_ui and quiz_ui.is_quiz_open():
+		quiz_ui.close_quiz()
 	if hud:
 		hud.set_gameplay_controls_allowed(true)
 	_console_node.visible = false

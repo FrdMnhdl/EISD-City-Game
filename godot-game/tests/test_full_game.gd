@@ -281,6 +281,30 @@ func test_mobile_touch_hud_autodetect(gs: Node) -> void:
 	assert_eq(pm.get("_touch_check"), null, "pause_menu_no_manual_touch_toggle")
 	pm.queue_free()
 
+	# Verify wrong answer on final boss restores mobile touch controls after quiz closes
+	var core_mob := Node2D.new()
+	core_mob.set_script(load("res://scripts/levels/system_core_level.gd"))
+	var qui_mob := CanvasLayer.new()
+	qui_mob.set_script(load("res://scripts/ui/quiz_ui.gd"))
+	root.add_child(qui_mob)
+	core_mob.call("setup", null, hud, null, qui_mob)
+	root.add_child(core_mob)
+	await process_frame
+	gs.call("set_touch_device", true)
+	core_mob.set("_intro_triggered", true)
+	core_mob.set("_battle_active", true)
+	core_mob.set("_phase_index", 0)
+	core_mob.call("_open_boss_quiz")
+	assert_eq(touch_root.visible, false, "mobile_touch_hidden_while_boss_quiz_open")
+	qui_mob.call("_process", 3.1)
+	qui_mob.call("_on_option_selected", "A")
+	await create_timer(0.85, true, false, true).timeout
+	assert_eq(bool(gs.get("active_quiz_open")), false, "boss_quiz_closed_after_wrong")
+	assert_eq(touch_root.visible, true, "mobile_touch_restored_after_boss_quiz_wrong")
+	core_mob.queue_free()
+	qui_mob.queue_free()
+	await process_frame
+
 	gs.call("set_touch_device", false)
 	hud.queue_free()
 	await process_frame

@@ -133,6 +133,7 @@ func _ready() -> void:
 		_apply_responsive_hud()
 		_update_touch_visibility()
 	)
+	GameState.overlay_state_changed.connect(_update_touch_visibility)
 	ScoreManager.score_changed.connect(_on_score_changed)
 	ScoreManager.stats_updated.connect(_refresh_progress)
 	_on_player_name_changed(GameState.player_name)

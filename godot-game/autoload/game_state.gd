@@ -8,6 +8,7 @@ signal settings_changed()
 signal lives_changed(current_lives: int, max_lives: int)
 signal player_died()
 signal touch_device_changed(enabled: bool)
+signal overlay_state_changed()
 
 const DEFAULT_PLAYER_NAME := "Peserta"
 const MAX_LIVES := 3
@@ -29,8 +30,16 @@ var shake_strength: float = 1.0
 var reduce_flashing: bool = false
 
 var current_checkpoint: String = "neon_q01"
-var active_quiz_open: bool = false
-var active_dialogue_open: bool = false
+var active_quiz_open: bool = false:
+	set(value):
+		if active_quiz_open != value:
+			active_quiz_open = value
+			overlay_state_changed.emit()
+var active_dialogue_open: bool = false:
+	set(value):
+		if active_dialogue_open != value:
+			active_dialogue_open = value
+			overlay_state_changed.emit()
 
 
 func _ready() -> void:
