@@ -296,7 +296,12 @@ func test_mobile_touch_hud_autodetect(gs: Node) -> void:
 	core_mob.set("_intro_triggered", true)
 	core_mob.set("_battle_active", true)
 	core_mob.set("_phase_index", 0)
+	# Simulate player holding right mobile touch button while reaching red terminal!
+	var mob_player: CharacterBody2D = core_mob.get("_player")
+	hud.touch_right_changed.emit(true)
+	assert_eq(bool(mob_player.get("_virtual_right")), true, "mobile_touch_right_held_before_quiz")
 	core_mob.call("_open_boss_quiz")
+	assert_eq(bool(mob_player.get("_virtual_right")), false, "mobile_touch_right_cleared_on_quiz_open")
 	assert_eq(touch_root.visible, false, "mobile_touch_hidden_while_boss_quiz_open")
 	qui_mob.call("_process", 3.1)
 	qui_mob.call("_on_option_selected", "A")
@@ -304,7 +309,13 @@ func test_mobile_touch_hud_autodetect(gs: Node) -> void:
 	await create_timer(0.85, true, false, true).timeout
 	assert_eq(bool(gs.get("active_quiz_open")), false, "boss_quiz_closed_after_wrong")
 	assert_eq(touch_root.visible, true, "mobile_touch_restored_after_boss_quiz_wrong")
+	assert_eq(bool(mob_player.get("_virtual_right")), false, "mobile_touch_not_stuck_running_after_wrong")
 	assert_eq(int(core_mob.get("_phase_index")), 0, "boss_quiz_wrong_stays_same_phase")
+	# Pressing left touch button immediately responds (not blocked by stuck right input!)
+	hud.touch_left_changed.emit(true)
+	mob_player.call("_physics_process", 0.05)
+	assert_true(mob_player.velocity.x < -10.0, "mobile_touch_left_responsive_immediately_after_wrong")
+	hud.touch_left_changed.emit(false)
 
 	# Re-open same boss quiz: previous wrong option "A" must remain disabled & marked red!
 	core_mob.call("_open_boss_quiz")

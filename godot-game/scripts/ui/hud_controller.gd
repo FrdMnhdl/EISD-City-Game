@@ -25,6 +25,9 @@ var _pause_btn: Button
 var _pause_icon: Control
 var _pause_lbl: Label
 var _touch_root: Control
+var _btn_left: Button
+var _btn_right: Button
+var _btn_jump: Button
 var _delta_tween: Tween
 var _touch_override: int = -1
 var _gameplay_controls_allowed: bool = false
@@ -375,37 +378,37 @@ func _build_ui() -> void:
 	left_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_touch_root.add_child(left_pad)
 
-	var btn_left := _make_touch_icon_button("left", "", Vector2(126, 118))
-	btn_left.button_down.connect(func() -> void: touch_left_changed.emit(true))
-	btn_left.button_up.connect(func() -> void: touch_left_changed.emit(false))
-	btn_left.mouse_exited.connect(func() -> void:
-		if not btn_left.button_pressed:
+	_btn_left = _make_touch_icon_button("left", "", Vector2(126, 118))
+	_btn_left.button_down.connect(func() -> void: touch_left_changed.emit(true))
+	_btn_left.button_up.connect(func() -> void: touch_left_changed.emit(false))
+	_btn_left.mouse_exited.connect(func() -> void:
+		if not _btn_left.button_pressed:
 			touch_left_changed.emit(false)
 	)
-	left_pad.add_child(btn_left)
+	left_pad.add_child(_btn_left)
 
-	var btn_right := _make_touch_icon_button("right", "", Vector2(126, 118))
-	btn_right.button_down.connect(func() -> void: touch_right_changed.emit(true))
-	btn_right.button_up.connect(func() -> void: touch_right_changed.emit(false))
-	btn_right.mouse_exited.connect(func() -> void:
-		if not btn_right.button_pressed:
+	_btn_right = _make_touch_icon_button("right", "", Vector2(126, 118))
+	_btn_right.button_down.connect(func() -> void: touch_right_changed.emit(true))
+	_btn_right.button_up.connect(func() -> void: touch_right_changed.emit(false))
+	_btn_right.mouse_exited.connect(func() -> void:
+		if not _btn_right.button_pressed:
 			touch_right_changed.emit(false)
 	)
-	left_pad.add_child(btn_right)
+	left_pad.add_child(_btn_right)
 
-	var btn_jump := _make_touch_icon_button("jump", "LOMPAT", Vector2(174, 124))
-	btn_jump.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	btn_jump.offset_right = -104
-	btn_jump.offset_left = -278
-	btn_jump.offset_bottom = -72
-	btn_jump.offset_top = -196
-	btn_jump.button_down.connect(func() -> void: touch_jump_changed.emit(true))
-	btn_jump.button_up.connect(func() -> void: touch_jump_changed.emit(false))
-	btn_jump.mouse_exited.connect(func() -> void:
-		if not btn_jump.button_pressed:
+	_btn_jump = _make_touch_icon_button("jump", "LOMPAT", Vector2(174, 124))
+	_btn_jump.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_btn_jump.offset_right = -104
+	_btn_jump.offset_left = -278
+	_btn_jump.offset_bottom = -72
+	_btn_jump.offset_top = -196
+	_btn_jump.button_down.connect(func() -> void: touch_jump_changed.emit(true))
+	_btn_jump.button_up.connect(func() -> void: touch_jump_changed.emit(false))
+	_btn_jump.mouse_exited.connect(func() -> void:
+		if not _btn_jump.button_pressed:
 			touch_jump_changed.emit(false)
 	)
-	_touch_root.add_child(btn_jump)
+	_touch_root.add_child(_btn_jump)
 
 
 func _make_touch_icon_button(icon_kind: String, sub_label: String, min_size: Vector2) -> Button:
@@ -557,6 +560,16 @@ func set_gameplay_controls_allowed(allowed: bool) -> void:
 	_update_touch_visibility()
 
 
+func reset_touch_inputs() -> void:
+	for btn: Button in [_btn_left, _btn_right, _btn_jump]:
+		if is_instance_valid(btn):
+			btn.button_pressed = false
+			btn.release_focus()
+	touch_left_changed.emit(false)
+	touch_right_changed.emit(false)
+	touch_jump_changed.emit(false)
+
+
 func _update_touch_visibility() -> void:
 	if _touch_root:
 		var is_cinematic := GameState.current_area in ["opening", "ending"]
@@ -566,6 +579,15 @@ func _update_touch_visibility() -> void:
 			and touch_on \
 			and not GameState.active_quiz_open \
 			and not GameState.active_dialogue_open
+		if not can_show:
+			reset_touch_inputs()
+			for btn: Button in [_btn_left, _btn_right, _btn_jump]:
+				if is_instance_valid(btn):
+					btn.disabled = true
+		else:
+			for btn: Button in [_btn_left, _btn_right, _btn_jump]:
+				if is_instance_valid(btn):
+					btn.disabled = false
 		_touch_root.visible = can_show
 
 

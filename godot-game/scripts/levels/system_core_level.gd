@@ -1276,6 +1276,9 @@ func _on_console_entered(body: Node2D) -> void:
 func _open_boss_quiz() -> void:
 	_console_ready = false
 	_objective_arrow.visible = false
+	if is_instance_valid(_player):
+		_player.reset_virtual_inputs()
+		_player.velocity.x = 0.0
 	_boss.call("clear_active_attacks")
 	if hud:
 		hud.set_gameplay_controls_allowed(false)
@@ -1311,6 +1314,9 @@ func _on_quiz_wrong(question_id: String, selected: String) -> void:
 	if died:
 		_handle_boss_death_restart("NYAWA HABIS! MENGULANG FASE %d BOS..." % (_phase_index + 1))
 		return
+	if is_instance_valid(_player):
+		_player.reset_virtual_inputs()
+		_player.velocity.x = 0.0
 	if hud:
 		hud.set_gameplay_controls_allowed(true)
 	_console_node.visible = false

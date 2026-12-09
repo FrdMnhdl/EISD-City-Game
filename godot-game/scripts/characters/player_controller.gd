@@ -157,6 +157,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if controls_locked or GameState.active_quiz_open or GameState.active_dialogue_open:
+		reset_virtual_inputs()
 		velocity.x = move_toward(velocity.x, 0.0, ground_accel * delta)
 		if not is_on_floor():
 			velocity.y = minf(velocity.y + fall_gravity * delta, max_fall_speed)
