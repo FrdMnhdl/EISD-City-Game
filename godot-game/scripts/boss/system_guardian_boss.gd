@@ -746,33 +746,71 @@ func evolve_to_stage(stage: int) -> void:
 
 
 func reset_to_stage_one() -> void:
+	reset_to_stage(1)
+
+
+func reset_to_stage(stage: int) -> void:
+	var target_stage := clampi(stage, 1, 3)
 	Engine.time_scale = 1.0
 	clear_active_attacks()
-	shields_remaining = 3
-	evolution_stage = 1
+	evolution_stage = target_stage
+	shields_remaining = 4 - target_stage
 	is_defeated = false
 	is_emerged = true
-	_base_tint = Color.WHITE
-	_core_spin_speed = 1.6
-	scale = Vector2.ONE
+	visible = true
 	rotation = 0.0
 	position = Vector2(320.0, 164.0)
-	_stage2_parts.visible = false
-	_stage3_parts.visible = false
-	_head_horns.visible = false
-	_eye_flares.visible = false
-	_aura_particles.emitting = false
 	_damage_sparks.emitting = false
 	_emerge_steam.emitting = false
 	if is_instance_valid(_burst_particles):
 		_burst_particles.emitting = false
-	_arm_l_inner.default_color = Color(1.0, 0.52, 0.14, 0.9)
-	_arm_r_inner.default_color = Color(1.0, 0.52, 0.14, 0.9)
-	_core_halo.color = Color(1.0, 0.45, 0.08, 0.3)
-	for part: Sprite2D in [_torso, _head, _core, _hand_l, _hand_r, _cannon_l, _cannon_r]:
-		part.modulate = Color.WHITE
+
+	if target_stage == 1:
+		_base_tint = Color.WHITE
+		_core_spin_speed = 1.6
+		scale = Vector2.ONE
+		_stage2_parts.visible = false
+		_stage3_parts.visible = false
+		_head_horns.visible = false
+		_eye_flares.visible = false
+		_aura_particles.emitting = false
+		_arm_l_inner.default_color = Color(1.0, 0.52, 0.14, 0.9)
+		_arm_r_inner.default_color = Color(1.0, 0.52, 0.14, 0.9)
+		_core_halo.color = Color(1.0, 0.45, 0.08, 0.3)
+	elif target_stage == 2:
+		_base_tint = Color(1.0, 0.68, 0.62, 1.0)
+		_core_spin_speed = 3.2
+		scale = Vector2(1.06, 1.06)
+		_stage2_parts.visible = true
+		_stage3_parts.visible = false
+		_head_horns.visible = true
+		_eye_flares.visible = true
+		_aura_particles.color = Color(1.0, 0.34, 0.16, 0.9)
+		_aura_particles.amount = 20
+		_aura_particles.emitting = true
+		_arm_l_inner.default_color = Color(1.0, 0.2, 0.2, 1.0)
+		_arm_r_inner.default_color = Color(1.0, 0.2, 0.2, 1.0)
+		_core_halo.color = Color(1.0, 0.24, 0.12, 0.55)
+	else:
+		_base_tint = Color(0.92, 0.44, 0.62, 1.0)
+		_core_spin_speed = 5.4
+		scale = Vector2(1.12, 1.12)
+		_stage2_parts.visible = true
+		_stage3_parts.visible = true
+		_head_horns.visible = true
+		_eye_flares.visible = true
+		_aura_particles.color = Color(1.0, 0.12, 0.46, 0.95)
+		_aura_particles.amount = 28
+		_aura_particles.emitting = true
+		_arm_l_inner.default_color = Color(1.0, 0.12, 0.45, 1.0)
+		_arm_r_inner.default_color = Color(1.0, 0.12, 0.45, 1.0)
+		_core_halo.color = Color(1.0, 0.12, 0.42, 0.72)
+
+	for part: Sprite2D in [_torso, _head, _hand_l, _hand_r, _cannon_l, _cannon_r]:
+		part.modulate = _base_tint
+	_core.modulate = Color.WHITE
 	if is_instance_valid(_lower_armor_root):
-		_lower_armor_root.modulate = Color.WHITE
+		_lower_armor_root.modulate = _base_tint
 	_head.position = _head_rest
 	_hand_l.position = _hand_l_rest
 	_hand_r.position = _hand_r_rest

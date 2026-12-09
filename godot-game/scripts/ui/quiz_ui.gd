@@ -215,7 +215,7 @@ func _build_ui() -> void:
 	vbox.add_child(_feedback_label)
 
 
-func open_quiz(question_id: String, time_limit_secs: float = 20.0, close_on_wrong: bool = false) -> void:
+func open_quiz(question_id: String, time_limit_secs: float = 20.0, close_on_wrong: bool = false, pre_marked_wrong_ids: Array = []) -> void:
 	var q: Dictionary = QuizManager.get_question_public(question_id)
 	if q.is_empty():
 		push_error("QuizUI: gagal membuka soal %s" % question_id)
@@ -230,6 +230,10 @@ func open_quiz(question_id: String, time_limit_secs: float = 20.0, close_on_wron
 	_solved = false
 	_close_after_wrong = close_on_wrong
 	_wrong_marked_ids.clear()
+	for prev_wrong in pre_marked_wrong_ids:
+		var wid := str(prev_wrong)
+		if not wid.is_empty():
+			_wrong_marked_ids[wid] = true
 
 	GameState.active_quiz_open = true
 	AudioManager.set_music_ducked(true)
@@ -320,7 +324,12 @@ func open_quiz(question_id: String, time_limit_secs: float = 20.0, close_on_wron
 			"badge_lbl": badge_lbl,
 			"text_lbl": text_lbl,
 		}
-		_apply_option_style(btn, "default", opt_id)
+		if _wrong_marked_ids.has(opt_id):
+			btn.disabled = true
+			btn.mouse_default_cursor_shape = Control.CURSOR_ARROW
+			_apply_option_style(btn, "wrong", opt_id)
+		else:
+			_apply_option_style(btn, "default", opt_id)
 		btn.pressed.connect(_on_option_selected.bind(opt_id))
 		_options_box.add_child(btn)
 		_option_buttons[opt_id] = btn

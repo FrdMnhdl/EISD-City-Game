@@ -201,8 +201,9 @@ func test_boss_death_restart_and_time_scale(gs: Node) -> void:
 	assert_eq(int(gs.get("lives")), 3, "boss_death_restart_restores_3_lives")
 	assert_eq(bool(core.get("_handling_fall")), false, "boss_death_restart_clears_handling_fall")
 	assert_eq(bool(core.get("_battle_active")), true, "boss_death_restart_resumes_battle")
-	assert_eq(int(core.get("_phase_index")), 0, "boss_death_restart_resets_to_phase_1")
-	assert_eq(int(boss.get("evolution_stage")), 1, "boss_death_restart_resets_boss_stage_1")
+	assert_eq(int(core.get("_phase_index")), 1, "boss_death_restart_keeps_current_phase_2")
+	assert_eq(int(boss.get("evolution_stage")), 2, "boss_death_restart_keeps_boss_stage_2")
+	assert_eq(int(boss.get("shields_remaining")), 2, "boss_death_restart_keeps_stage_2_shields")
 	assert_eq(bool(gs.get("is_paused")), false, "boss_death_restart_not_stuck_paused")
 	assert_eq(Engine.time_scale, 1.0, "boss_death_restart_keeps_time_scale_1")
 
@@ -281,7 +282,7 @@ func test_mobile_touch_hud_autodetect(gs: Node) -> void:
 	assert_eq(pm.get("_touch_check"), null, "pause_menu_no_manual_touch_toggle")
 	pm.queue_free()
 
-	# Verify wrong answer on final boss restores mobile touch controls after quiz closes
+	# Verify wrong answer on final boss deducts 1 heart, restores mobile touch controls, and keeps wrong option red/locked on retry
 	var core_mob := Node2D.new()
 	core_mob.set_script(load("res://scripts/levels/system_core_level.gd"))
 	var qui_mob := CanvasLayer.new()
@@ -291,6 +292,7 @@ func test_mobile_touch_hud_autodetect(gs: Node) -> void:
 	root.add_child(core_mob)
 	await process_frame
 	gs.call("set_touch_device", true)
+	gs.call("reset_lives")
 	core_mob.set("_intro_triggered", true)
 	core_mob.set("_battle_active", true)
 	core_mob.set("_phase_index", 0)
@@ -298,9 +300,33 @@ func test_mobile_touch_hud_autodetect(gs: Node) -> void:
 	assert_eq(touch_root.visible, false, "mobile_touch_hidden_while_boss_quiz_open")
 	qui_mob.call("_process", 3.1)
 	qui_mob.call("_on_option_selected", "A")
+	assert_eq(int(gs.get("lives")), 2, "boss_quiz_wrong_deducts_1_heart")
 	await create_timer(0.85, true, false, true).timeout
 	assert_eq(bool(gs.get("active_quiz_open")), false, "boss_quiz_closed_after_wrong")
 	assert_eq(touch_root.visible, true, "mobile_touch_restored_after_boss_quiz_wrong")
+	assert_eq(int(core_mob.get("_phase_index")), 0, "boss_quiz_wrong_stays_same_phase")
+
+	# Re-open same boss quiz: previous wrong option "A" must remain disabled & marked red!
+	core_mob.call("_open_boss_quiz")
+	var mob_btns: Dictionary = qui_mob.get("_option_buttons")
+	var mob_btn_a := mob_btns.get("A") as Button
+	var mob_btn_d := mob_btns.get("D") as Button
+	assert_true(mob_btn_a != null and mob_btn_a.disabled, "boss_quiz_retry_keeps_prev_wrong_disabled")
+	assert_true(mob_btn_d != null and not mob_btn_d.disabled, "boss_quiz_retry_keeps_other_options_enabled")
+	qui_mob.call("close_quiz")
+
+	# Wrong answer at 1 HP triggers restart on the SAME phase (Phase 3 -> stays Phase 3 with 3 fresh hearts!)
+	core_mob.set("_phase_index", 2)
+	core_mob.set("_battle_active", true)
+	gs.set("lives", 1)
+	core_mob.call("_open_boss_quiz")
+	qui_mob.call("_process", 3.1)
+	qui_mob.call("_on_option_selected", "A")
+	await create_timer(2.45, true, false, true).timeout
+	assert_eq(int(gs.get("lives")), 3, "boss_quiz_wrong_0hp_restores_3_lives")
+	assert_eq(int(core_mob.get("_phase_index")), 2, "boss_quiz_wrong_0hp_keeps_phase_3")
+	assert_eq(bool(core_mob.get("_battle_active")), true, "boss_quiz_wrong_0hp_resumes_battle")
+	assert_eq(touch_root.visible, true, "boss_quiz_wrong_0hp_restores_mobile_touch")
 	core_mob.queue_free()
 	qui_mob.queue_free()
 	await process_frame

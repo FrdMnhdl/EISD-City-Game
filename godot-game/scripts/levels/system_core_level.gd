@@ -64,6 +64,7 @@ var _preboss_checkpoint_reached: bool = false
 var _preboss_beacon: Sprite2D
 
 var _active_console_spots: Array[Vector2] = []
+var _boss_wrong_options: Dictionary = {}
 var _phase_index: int = 0
 var _attack_index: int = 0
 var _attacks_survived_in_phase: int = 0
@@ -1059,7 +1060,7 @@ func _spawn_bg_lightning(is_violet: bool) -> void:
 
 
 func _handle_abyss_fall() -> void:
-	_handle_boss_death_restart("TERJATUH KE JURANG! MENGULANG BOS DARI FASE 1...")
+	_handle_boss_death_restart("TERJATUH KE JURANG! MENGULANG FASE %d BOS..." % (_phase_index + 1))
 
 
 func _handle_boss_death_restart(reason_text: String) -> void:
@@ -1124,7 +1125,7 @@ func _step_death_restart(dt: float) -> void:
 			if _death_restart_is_preboss:
 				_apply_preboss_checkpoint_reset()
 			else:
-				_apply_boss_phase1_reset()
+				_apply_boss_current_phase_reset()
 			_death_restart_state = DeathRestartState.FADE_IN
 			_death_restart_elapsed = 0.0
 	elif _death_restart_state == DeathRestartState.FADE_IN:
@@ -1136,21 +1137,28 @@ func _step_death_restart(dt: float) -> void:
 			_finish_death_restart()
 
 
-func _apply_boss_phase1_reset() -> void:
-	# FULL RESTART FROM PHASE 1 (3 Fresh Lives + Arena 1 + Boss Form 1 + 3 Shields!)
+func _apply_boss_current_phase_reset() -> void:
+	# RESTART ON THE EXACT PHASE WHERE PLAYER DIED (3 Fresh Lives + Current Stage Arena + Boss Form!)
+	var current_stage := clampi(_phase_index + 1, 1, 3)
 	GameState.reset_lives()
 	if is_instance_valid(_approach_platform_root):
 		_approach_platform_root.visible = false
 	if is_instance_valid(_boss):
-		_boss.call("reset_to_stage_one")
-	_build_arena_stage(1, false)
+		_boss.call("reset_to_stage", current_stage)
+	_build_arena_stage(current_stage, false)
 	if is_instance_valid(_player):
-		_player.position = Vector2(320.0, CENTER_FLOOR_Y - 12.0)
+		if current_stage == 2:
+			_player.position = Vector2(242.0, 286.0)
+		elif current_stage == 3:
+			_player.position = Vector2(320.0, 296.0)
+		else:
+			_player.position = Vector2(320.0, CENTER_FLOOR_Y - 12.0)
 		_player.velocity = Vector2.ZERO
 		_player.invulnerable_time = 1.2
 		_player.set("_hurt_anim_timer", 0.0)
 	if camera:
-		camera.tween_focus(Vector2(320.0, 180.0), Vector2(1.96, 1.96), 0.40)
+		var z := 1.96 if current_stage == 1 else 1.92
+		camera.tween_focus(Vector2(320.0, 180.0), Vector2(z, z), 0.40)
 
 
 func _apply_preboss_checkpoint_reset() -> void:
@@ -1181,7 +1189,7 @@ func _finish_death_restart() -> void:
 		hud.set_gameplay_controls_allowed(true)
 	if not was_preboss:
 		_battle_active = true
-		_begin_phase(0)
+		_begin_phase(_phase_index)
 	else:
 		if hud:
 			hud.set_objective("LEWATI KORIDOR REAKTOR MENUJU JEMBATAN INTI SYSTEM CORE!")
@@ -1271,18 +1279,38 @@ func _open_boss_quiz() -> void:
 	_boss.call("clear_active_attacks")
 	if hud:
 		hud.set_gameplay_controls_allowed(false)
-	if quiz_ui:
-		quiz_ui.open_quiz(QUESTIONS[_phase_index], QUIZ_TIMER_SECS, true)
+	if quiz_ui and _phase_index < QUESTIONS.size():
+		var qid := QUESTIONS[_phase_index]
+		var prior_wrong: Array = _boss_wrong_options.get(qid, [])
+		quiz_ui.open_quiz(qid, QUIZ_TIMER_SECS, true, prior_wrong)
 
 
-func _on_quiz_wrong(question_id: String, _selected: String) -> void:
+func _on_quiz_wrong(question_id: String, selected: String) -> void:
 	if _phase_index >= QUESTIONS.size() or question_id != QUESTIONS[_phase_index]:
 		return
-	await get_tree().create_timer(0.68).timeout
+	# Remember wrong option so when player answers again, prior wrong options stay red & locked!
+	var recorded: Array = _boss_wrong_options.get(question_id, [])
+	if not selected.is_empty() and not recorded.has(selected):
+		recorded.append(selected)
+	_boss_wrong_options[question_id] = recorded
+
+	# Deduct 1 heart on wrong answer during final boss!
+	AudioManager.play_sfx("capture", 0.08)
+	if camera:
+		camera.add_trauma(0.45)
+	var died := GameState.lose_life(1)
+	if died:
+		_death_queued = true
+		_battle_active = false
+
+	await get_tree().create_timer(0.68, true, false, true).timeout
 	if not is_inside_tree() or _transitioning or _handling_fall:
 		return
 	if quiz_ui and quiz_ui.is_quiz_open():
 		quiz_ui.close_quiz()
+	if died:
+		_handle_boss_death_restart("NYAWA HABIS! MENGULANG FASE %d BOS..." % (_phase_index + 1))
+		return
 	if hud:
 		hud.set_gameplay_controls_allowed(true)
 	_console_node.visible = false
@@ -1292,7 +1320,7 @@ func _on_quiz_wrong(question_id: String, _selected: String) -> void:
 	_boss.call("set_overheated_visual", false)
 	_attack_cooldown = 0.25
 	if hud:
-		hud.set_objective("JAWABAN SALAH! HINDARI SERANGAN BALASAN BOS!")
+		hud.set_objective("JAWABAN SALAH (-1 NYAWA)! HINDARI SERANGAN BALASAN BOS!")
 
 
 func _on_quiz_timeout(question_id: String) -> void:
@@ -1423,7 +1451,7 @@ func _on_player_hit_by_boss(_attack_name: String) -> void:
 	_player.play_hurt(Vector2(kb_dir * 52.0, -125.0), 0.4)
 	if GameState.lose_life(1):
 		_death_queued = true
-		_handle_boss_death_restart("NYAWA HABIS! MENGULANG PERTARUNGAN BOS DARI FASE 1...")
+		_handle_boss_death_restart("NYAWA HABIS! MENGULANG FASE %d BOS..." % (_phase_index + 1))
 
 
 func _defeat_boss() -> void:
